@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Магнат — референс мини-приложения</title>
+<meta name="viewport" content="width=390">
+<style>
+  :root{
+    --bg:#17212b; --bg2:#0e1621; --card:#232e3c; --line:#2b3a4b; --text:#f5f5f5; --muted:#8a9aab;
+    --accent:#5288c1; --accent2:#64b5ef; --green:#4fbf67; --red:#e5534b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{min-height:100%;background:var(--bg2);color:var(--text);
+    font-family:"DejaVu Sans",system-ui,sans-serif}
+  .app{position:relative;width:390px;height:844px;margin:0 auto;overflow:hidden;display:flex;flex-direction:column}
+
+  /* Telegram-like top bar */
+  .tg{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:var(--bg);
+    border-bottom:1px solid #101921;font-size:15px}
+  .tg .close{color:var(--accent2)} .tg .title{font-weight:bold} .tg .title small{display:block;font-size:10px;color:var(--muted);font-weight:normal;text-align:center}
+  .tg .dots{color:var(--accent2);font-size:20px;letter-spacing:1px}
+
+  /* players */
+  .players{display:flex;gap:6px;padding:8px 8px 6px}
+  .pl{flex:1;background:var(--card);border-radius:10px;padding:6px 7px;display:flex;align-items:center;gap:6px;position:relative;
+    border:2px solid transparent;transition:border-color .3s, transform .3s}
+  .pl.active{border-color:var(--accent2);transform:translateY(-1px)}
+  .av{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:12px;flex:none}
+  .pl .nm{font-size:11px;color:var(--muted)} .pl .mn{font-size:13px;font-weight:bold}
+  .float{position:absolute;right:6px;top:-6px;font-weight:bold;font-size:14px;opacity:0;pointer-events:none}
+  .float.go{animation:fl 1.6s ease-out}
+  @keyframes fl{0%{opacity:0;transform:translateY(8px)}15%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
+
+  /* board */
+  .boardwrap{padding:0 6px}
+  .board{position:relative;width:378px;height:378px;display:grid;
+    grid-template-columns:1.5fr repeat(9,1fr) 1.5fr;grid-template-rows:1.5fr repeat(9,1fr) 1.5fr;gap:1px;
+    background:#0b1118;border:1px solid #0b1118;border-radius:6px;overflow:hidden}
+  .cell{background:#1f2a37;position:relative;font-size:5.6px;line-height:1.05;text-align:center;color:#d8e1ea;
+    display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:1px;overflow:hidden}
+  .cell .band{position:absolute;left:0;right:0;height:6px}
+  .cell.b .band{top:0} .cell.t .band{bottom:0} .cell.l .band{right:0;left:auto;width:6px;height:auto;top:0;bottom:0} .cell.r .band{left:0;right:auto;width:6px;height:auto;top:0;bottom:0}
+  .cell .name{margin-top:7px;font-weight:bold;font-size:4.9px;letter-spacing:-.15px;white-space:nowrap}
+  .cell.t .name{margin-top:1px} .cell.t .price{margin-bottom:7px}
+  .cell.l .name{margin-top:1px;margin-right:6px} .cell.r .name{margin-top:1px;margin-left:6px}
+  .cell .price{color:var(--muted);margin-bottom:1px}
+  .cell .ico{font-size:10px;margin-top:2px;color:#ffd166}
+  .cell.corner{font-size:7px;justify-content:center;gap:2px;background:#243344}
+  .cell.corner .ico{font-size:15px;margin:0}
+  .owner{position:absolute;width:7px;height:7px;border-radius:50%;border:1px solid #0b1118;opacity:0;transform:scale(0);transition:all .4s}
+  .owner.on{opacity:1;transform:scale(1)}
+  .cell.b .owner{bottom:1px;right:1px} .cell.t .owner{top:1px;right:1px} .cell.l .owner,.cell.r .owner{bottom:1px;left:50%;margin-left:-3px}
+  .houses{position:absolute;display:flex;gap:1px;top:0;left:50%;transform:translateX(-50%)}
+  .cell.l .houses{top:auto;left:auto;right:0;flex-direction:column;transform:none;top:2px}
+  .house{width:5px;height:5px;background:#4fbf67;border:1px solid #0b1118;animation:pop .4s}
+  @keyframes pop{0%{transform:scale(0)}70%{transform:scale(1.6)}100%{transform:scale(1)}}
+  .cell.flash{animation:flash .9s}
+  @keyframes flash{0%,100%{box-shadow:inset 0 0 0 0 #fff0}40%{box-shadow:inset 0 0 0 2px #ffd166}}
+
+  .center{grid-column:2/11;grid-row:2/11;background:radial-gradient(circle at 50% 40%,#1d3147,#142030);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;position:relative}
+  .logo{font-size:30px;font-weight:bold;letter-spacing:4px;color:#ffd166;transform:rotate(-8deg);text-shadow:0 3px 0 #0006}
+  .logo small{display:block;font-size:9px;letter-spacing:2px;color:var(--muted);text-align:center;transform:none}
+  .dice{display:flex;gap:12px}
+  .die{width:44px;height:44px;background:#fff;border-radius:9px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
+    padding:6px;box-shadow:0 4px 0 #b9c3cc,0 6px 12px #0007}
+  .die.roll{animation:roll .12s linear infinite}
+  @keyframes roll{0%{transform:rotate(0) translateY(0)}50%{transform:rotate(14deg) translateY(-6px)}100%{transform:rotate(-8deg) translateY(0)}}
+  .pip{width:8px;height:8px;border-radius:50%;background:#17212b;align-self:center;justify-self:center;visibility:hidden}
+  .pip.on{visibility:visible}
+  .log{font-size:10.5px;color:#c9d6e3;text-align:center;min-height:30px;padding:0 18px;line-height:1.35}
+  .log b{color:#fff}
+  .dbl{font-size:11px;font-weight:bold;color:#ffd166;opacity:0;transition:opacity .3s;height:12px}
+  .dbl.on{opacity:1}
+
+  .token{position:absolute;width:13px;height:13px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 4px #000a;
+    transition:left .17s ease, top .17s ease, transform .17s;z-index:5;margin:-6.5px 0 0 -6.5px}
+  .token.hop{transform:translateY(-5px) scale(1.15)}
+
+  /* bottom panel */
+  .panel{flex:1;display:flex;flex-direction:column;padding:10px 10px 14px;gap:8px}
+  .turn{display:flex;align-items:center;justify-content:space-between;background:var(--card);border-radius:12px;padding:10px 12px}
+  .turn .lbl{font-size:12px;color:var(--muted)} .turn .who{font-size:15px;font-weight:bold}
+  .timer{font-size:12px;color:var(--muted)}
+  .acts{display:flex;gap:8px}
+  .btn{flex:1;border:none;border-radius:12px;padding:14px 0;font-size:15px;font-weight:bold;color:#fff;background:var(--accent);
+    font-family:inherit;transition:transform .1s, filter .2s, opacity .3s}
+  .btn.sec{background:var(--card);color:var(--accent2)}
+  .btn.press{transform:scale(.95);filter:brightness(1.25)}
+  .btn:disabled{opacity:.45}
+  .feed{background:var(--card);border-radius:12px;padding:8px 12px;font-size:11px;color:#b5c3d1;flex:1;overflow:hidden;display:flex;flex-direction:column;gap:4px}
+  .feed .h{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px}
+  .feed div.e{animation:fin .4s}
+  @keyframes fin{from{opacity:0;transform:translateY(-4px)}}
+
+  /* bottom sheet */
+  .dim{position:absolute;inset:0;background:#0008;opacity:0;pointer-events:none;transition:opacity .3s;z-index:20}
+  .dim.on{opacity:1}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:18px 18px 0 0;padding:10px 16px 22px;
+    transform:translateY(105%);transition:transform .38s cubic-bezier(.2,.9,.3,1);z-index:21}
+  .sheet.on{transform:translateY(0)}
+  .grab{width:36px;height:4px;border-radius:2px;background:#3a4a5c;margin:0 auto 12px}
+  .deed{border-radius:12px;overflow:hidden;background:#fff;color:#17212b;margin-bottom:12px}
+  .deed .hd{padding:12px;text-align:center;color:#fff;font-weight:bold;font-size:17px}
+  .deed .hd small{display:block;font-size:10px;font-weight:normal;opacity:.85;letter-spacing:1px;text-transform:uppercase}
+  .deed table{width:100%;font-size:12px;border-collapse:collapse}
+  .deed td{padding:5px 14px} .deed td:last-child{text-align:right;font-weight:bold}
+  .deed tr:nth-child(odd){background:#f1f4f7}
+  .sheet h3{font-size:16px;margin-bottom:4px} .sheet p{font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.4}
+  .chance{background:linear-gradient(135deg,#f7b733,#fc4a1a);border-radius:14px;padding:22px 16px;text-align:center;margin-bottom:12px;color:#fff}
+  .chance .q{font-size:40px;font-weight:bold} .chance .t{font-size:15px;font-weight:bold;margin-top:6px}
+  .trade{display:flex;gap:8px;align-items:stretch;margin-bottom:12px}
+  .trade .side{flex:1;background:var(--card);border-radius:12px;padding:10px;font-size:12px}
+  .trade .side .w{color:var(--muted);font-size:10px;margin-bottom:6px}
+  .chip{display:flex;align-items:center;gap:6px;background:#2d3b4c;border-radius:8px;padding:6px;margin-top:4px;font-weight:bold}
+  .chip i{width:10px;height:14px;border-radius:2px;display:inline-block}
+  .arrow{display:flex;align-items:center;color:var(--accent2);font-size:18px}
+  .assets .row{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:10px;padding:9px 10px;margin-bottom:6px;font-size:13px}
+  .assets .row i{width:8px;height:26px;border-radius:3px}
+  .assets .row .f{flex:1} .assets .row small{display:block;color:var(--muted);font-size:10px}
+  .mini{border:none;background:var(--green);color:#fff;border-radius:8px;padding:7px 10px;font-weight:bold;font-size:12px;font-family:inherit;transition:transform .1s}
+  .mini.press{transform:scale(.9)}
+  .hs{display:flex;gap:2px;margin-left:4px} .hs span{width:8px;height:8px;background:var(--green);border-radius:1px}
+  .badge{display:inline-block;background:var(--green);color:#fff;font-size:10px;border-radius:6px;padding:2px 6px;margin-left:6px}
+
+  /* finger */
+  .finger{position:absolute;width:44px;height:44px;border-radius:50%;background:#ffffff55;border:2px solid #ffffffaa;
+    z-index:50;pointer-events:none;opacity:0;transition:left .45s ease, top .45s ease, opacity .25s;margin:-22px 0 0 -22px}
+  .finger.on{opacity:1} .finger.tap{animation:tap .3s}
+  @keyframes tap{50%{transform:scale(.7);background:#ffffff99}}
+
+  /* intro / outro */
+  .splash{position:absolute;inset:0;z-index:60;background:radial-gradient(circle at 50% 35%,#24476b,#0e1621 70%);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:14px;transition:opacity .6s;text-align:center;padding:30px}
+  .splash.off{opacity:0;pointer-events:none}
+  .splash .big{font-size:46px;font-weight:bold;letter-spacing:6px;color:#ffd166;transform:rotate(-6deg)}
+  .splash .sub{color:#c9d6e3;font-size:14px;line-height:1.5}
+  .splash .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:5px 12px}
+  .lobby{display:flex;gap:10px;margin-top:6px}
+  .lobby .av{width:40px;height:40px;font-size:16px;animation:pop .5s backwards}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="tg"><span class="close">✕ Закрыть</span><span class="title">Магнат<small>мини-приложение</small></span><span class="dots">⋯</span></div>
+
+  <div class="players" id="players"></div>
+
+  <div class="boardwrap">
+    <div class="board" id="board">
+      <div class="center">
+        <div class="logo">МАГНАТ<small>КОМНАТА #4821</small></div>
+        <div class="dice"><div class="die" id="d1"></div><div class="die" id="d2"></div></div>
+        <div class="dbl" id="dbl">ДУБЛЬ! Ещё бросок</div>
+        <div class="log" id="log">Игра началась. Ходит <b>Вы</b></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="turn"><div><div class="lbl">Сейчас ходит</div><div class="who" id="who">Вы</div></div><div class="timer" id="timer">⏱ 0:30</div></div>
+    <div class="acts">
+      <button class="btn" id="rollBtn">Бросить кубики</button>
+    </div>
+    <div class="acts">
+      <button class="btn sec" id="assetsBtn">Мои активы</button>
+      <button class="btn sec" id="tradeBtn">Обмен</button>
+    </div>
+    <div class="feed" id="feed"><div class="h">События</div></div>
+  </div>
+
+  <div class="dim" id="dim"></div>
+  <div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
+  <div class="finger" id="finger"></div>
+
+  <div class="splash" id="splash">
+    <div class="tag">Референс · Telegram Mini App</div>
+    <div class="big">МАГНАТ</div>
+    <div class="sub">Классическая настольная игра про недвижимость<br>прямо в Telegram — играй с друзьями онлайн</div>
+    <div class="lobby">
+      <div class="av" style="background:#e5534b">В</div>
+      <div class="av" style="background:#4c8dff;animation-delay:.2s">А</div>
+      <div class="av" style="background:#4fbf67;animation-delay:.4s">М</div>
+    </div>
+    <div class="sub" style="font-size:12px;color:#8a9aab">3 игрока в комнате · старт через 3…</div>
+  </div>
+</div>
+
+<script>
+const C = { brown:'#8b5a3c', lblue:'#7ec8f0', pink:'#d65db1', orange:'#f39c3d', red:'#e5534b', yellow:'#f2d23c', green:'#3fae5a', blue:'#3b5bdb' };
+const cells = [
+ {n:'СТАРТ',corner:1,ico:'→',sub:'+200'},
+ {n:'Рыбацкая',c:'brown',p:60},{n:'Казна',ico:'♦'},{n:'Портовая',c:'brown',p:60},{n:'Налог',ico:'%',p:200},
+ {n:'Вокзал С.',ico:'■',p:200},{n:'Садовая',c:'lblue',p:100,r:6},{n:'Шанс',ico:'?'},{n:'Липовая',c:'lblue',p:100,r:6},{n:'Вишнёвая',c:'lblue',p:120,r:8},
+ {n:'ТЮРЬМА',corner:1,ico:'▦'},
+ {n:'Театральн.',c:'pink',p:140},{n:'Энергия',ico:'ϟ',p:150},{n:'Оперная',c:'pink',p:140},{n:'Балетная',c:'pink',p:160},
+ {n:'Вокзал В.',ico:'■',p:200},{n:'Речная',c:'orange',p:180,r:14},{n:'Казна',ico:'♦'},{n:'Мостовая',c:'orange',p:180},{n:'Набережная',c:'orange',p:200},
+ {n:'ПАРКОВКА',corner:1,ico:'P'},
+ {n:'Солнечная',c:'red',p:220},{n:'Шанс',ico:'?'},{n:'Звёздная',c:'red',p:220},{n:'Лунная',c:'red',p:240},
+ {n:'Вокзал Ю.',ico:'■',p:200},{n:'Янтарная',c:'yellow',p:260},{n:'Золотая',c:'yellow',p:260},{n:'Водоканал',ico:'≈',p:150},{n:'Медовая',c:'yellow',p:280},
+ {n:'В ТЮРЬМУ',corner:1,ico:'!'},
+ {n:'Изумрудная',c:'green',p:300},{n:'Малахит',c:'green',p:300},{n:'Казна',ico:'♦'},{n:'Нефритовая',c:'green',p:320},
+ {n:'Вокзал З.',ico:'■',p:200},{n:'Шанс',ico:'?'},{n:'Сапфировая',c:'blue',p:350},{n:'Роскошь',ico:'◆',p:100},{n:'Алмазная',c:'blue',p:400},
+];
+function pos(i){ // grid row/col (1-based)
+  if(i<=10) return {r:11,c:11-i,side:'b'};
+  if(i<=20) return {r:11-(i-10),c:1,side:'l'};
+  if(i<=30) return {r:1,c:1+(i-20),side:'t'};
+  return {r:1+(i-30),c:11,side:'r'};
+}
+const board=document.getElementById('board');
+const cellEls=[];
+cells.forEach((d,i)=>{
+  const p=pos(i), el=document.createElement('div');
+  el.className='cell '+p.side+(d.corner?' corner':'');
+  el.style.gridRow=p.r; el.style.gridColumn=p.c;
+  let h='';
+  if(d.c) h+=`<div class="band" style="background:${C[d.c]}"></div><div class="name">${d.n}</div>`;
+  else if(d.corner) h+=`<div class="ico">${d.ico}</div><div>${d.n}</div>${d.sub?`<div style="color:#4fbf67">${d.sub}</div>`:''}`;
+  else h+=`<div class="ico">${d.ico}</div><div class="name" style="margin-top:0">${d.n}</div>`;
+  if(d.p && !d.corner) h+=`<div class="price">$${d.p}</div>`;
+  h+='<div class="owner"></div><div class="houses"></div>';
+  el.innerHTML=h; board.appendChild(el); cellEls[i]=el;
+});
+// centers in % (fractions: 1.5 + 9*1 + 1.5 = 12)
+function edge(k){ return k===1?0.75: k===11?11.25: 1.5+(k-2)+0.5 }
+function center(i){ const p=pos(i); return {x:edge(p.c)/12*100, y:edge(p.r)/12*100}; }
+
+const players=[
+  {n:'Вы',col:'#e5534b',m:1500,at:0,off:[-4,-3]},
+  {n:'Алекс',col:'#4c8dff',m:1500,at:0,off:[4,-3]},
+  {n:'Маша',col:'#4fbf67',m:1500,at:0,off:[0,4]},
+];
+const plWrap=document.getElementById('players');
+players.forEach((p,k)=>{
+  const el=document.createElement('div'); el.className='pl'+(k===0?' active':'');
+  el.innerHTML=`<div class="av" style="background:${p.col}">${p.n[0]}</div><div><div class="nm">${p.n}</div><div class="mn">$${p.m}</div></div><div class="float"></div>`;
+  plWrap.appendChild(el); p.el=el;
+  const t=document.createElement('div'); t.className='token'; t.style.background=p.col; board.appendChild(t); p.tok=t; place(p);
+});
+function place(p){ const c=center(p.at); p.tok.style.left=`calc(${c.x}% + ${p.off[0]}px)`; p.tok.style.top=`calc(${c.y}% + ${p.off[1]}px)`; }
+
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const $=id=>document.getElementById(id);
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+function face(el,v){ el.innerHTML=[...Array(9)].map((_,i)=>`<div class="pip ${PIPS[v].includes(i)?'on':''}"></div>`).join(''); }
+face($('d1'),5); face($('d2'),2);
+
+function log(h){ $('log').innerHTML=h; }
+function feed(h){ const f=$('feed'); const d=document.createElement('div'); d.className='e'; d.innerHTML=h; f.insertBefore(d,f.children[1]); while(f.children.length>6) f.lastChild.remove(); }
+function setMoney(p,delta){
+  p.m+=delta; p.el.querySelector('.mn').textContent='$'+p.m;
+  const fl=p.el.querySelector('.float'); fl.textContent=(delta>0?'+':'−')+'$'+Math.abs(delta); fl.style.color=delta>0?'#4fbf67':'#e5534b';
+  fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+}
+function setActive(k){ players.forEach((p,i)=>p.el.classList.toggle('active',i===k)); $('who').textContent=players[k].n; }
+
+const finger=$('finger');
+async function tap(el){
+  const r=el.getBoundingClientRect(), a=$('app').getBoundingClientRect();
+  finger.style.left=(r.left-a.left+r.width/2)+'px'; finger.style.top=(r.top-a.top+r.height/2)+'px';
+  finger.classList.add('on'); await sleep(550);
+  finger.classList.remove('tap'); void finger.offsetWidth; finger.classList.add('tap'); el.classList.add('press');
+  await sleep(180); el.classList.remove('press'); await sleep(150);
+}
+function fingerOff(){ finger.classList.remove('on'); }
+
+async function roll(a,b){
+  const d1=$('d1'),d2=$('d2'); d1.classList.add('roll'); d2.classList.add('roll');
+  for(let i=0;i<9;i++){ face(d1,1+Math.floor(Math.random()*6)); face(d2,1+Math.floor(Math.random()*6)); await sleep(80); }
+  d1.classList.remove('roll'); d2.classList.remove('roll'); face(d1,a); face(d2,b);
+  $('dbl').classList.toggle('on',a===b);
+  await sleep(450);
+}
+async function move(p,steps){
+  for(let s=0;s<steps;s++){
+    p.at=(p.at+1)%40; p.tok.classList.add('hop'); place(p); await sleep(170); p.tok.classList.remove('hop'); await sleep(40);
+  }
+  cellEls[p.at].classList.remove('flash'); void cellEls[p.at].offsetWidth; cellEls[p.at].classList.add('flash');
+  await sleep(350);
+}
+function sheet(html){ $('sheetBody').innerHTML=html; $('dim').classList.add('on'); $('sheet').classList.add('on'); }
+function closeSheet(){ $('dim').classList.remove('on'); $('sheet').classList.remove('on'); }
+function deed(i,extra=''){
+  const d=cells[i], col=C[d.c];
+  return `<div class="deed"><div class="hd" style="background:${col}"><small>Право собственности</small>${d.n}</div>
+  <table><tr><td>Аренда</td><td>$${d.r}</td></tr><tr><td>С полным набором цвета</td><td>$${d.r*2}</td></tr>
+  <tr><td>С 1 домом</td><td>$${d.r*5}</td></tr><tr><td>С 2 домами</td><td>$${d.r*15}</td></tr><tr><td>Отель</td><td>$${d.r*75}</td></tr>
+  <tr><td>Стоимость дома</td><td>$50</td></tr></table></div>${extra}`;
+}
+const owners={};
+function own(i,k){ owners[i]=k; const o=cellEls[i].querySelector('.owner'); o.style.background=players[k].col; o.classList.add('on'); }
+
+async function humanRoll(a,b){
+  await tap($('rollBtn')); fingerOff(); await roll(a,b);
+}
+async function botRoll(k,a,b){
+  $('rollBtn').disabled=true; $('rollBtn').textContent=`Ходит ${players[k].n}…`;
+  await sleep(700); await roll(a,b);
+}
+async function buyFlow(k,i,human){
+  const d=cells[i];
+  if(human){
+    sheet(deed(i,`<div class="acts"><button class="btn sec" id="skip">Аукцион</button><button class="btn" id="buy">Купить за $${d.p}</button></div>`));
+    await sleep(1500); await tap($('buy')); fingerOff(); closeSheet(); await sleep(300);
+  } else await sleep(500);
+  setMoney(players[k],-d.p); own(i,k);
+  log(`<b>${players[k].n}</b> покупает <b>${d.n}</b> за $${d.p}`); feed(`<span style="color:${players[k].col}">●</span> ${players[k].n} купил(а) ${d.n} — $${d.p}`);
+  await sleep(1100);
+}
+async function payRent(k,i,amt){
+  const o=owners[i], d=cells[i];
+  log(`<b>${players[k].n}</b> на ${d.n} (владелец: ${players[o].n}). Аренда <b>$${amt}</b>`);
+  await sleep(700); setMoney(players[k],-amt); await sleep(250); setMoney(players[o],amt);
+  feed(`<span style="color:${players[k].col}">●</span> ${players[k].n} → ${players[o].n}: аренда $${amt}`);
+  await sleep(1300);
+}
+
+async function run(){
+  await sleep(2600); $('splash').classList.add('off'); await sleep(900);
+
+  // --- Ход 1: Вы
+  setActive(0); log('Ваш ход — бросайте кубики'); await sleep(900);
+  await humanRoll(3,3); log('Выпало <b>3 + 3</b> — дубль!'); await move(players[0],6);
+  log('Вы на <b>Садовой</b>. Участок свободен'); await sleep(600);
+  await buyFlow(0,6,true);
+  $('dbl').classList.remove('on'); log('Дубль — бросайте ещё раз'); await sleep(600);
+  await humanRoll(2,1); log('Выпало <b>2 + 1</b>'); await move(players[0],3);
+  await buyFlow(0,9,true);
+
+  // --- Ход 2: Алекс
+  setActive(1); await botRoll(1,4,4); log('Алекс: <b>4 + 4</b> — дубль'); await move(players[1],8);
+  await buyFlow(1,8,false);
+  $('dbl').classList.remove('on'); await botRoll(1,3,5); log('Алекс: <b>3 + 5</b>'); await move(players[1],8);
+  await buyFlow(1,16,false);
+
+  // --- Ход 3: Маша
+  setActive(2); await botRoll(2,2,5); log('Маша: <b>2 + 5</b>'); await move(players[2],7);
+  sheet(`<div class="chance"><div class="q">?</div><div class="t">ШАНС</div><div style="font-size:13px;margin-top:8px">Банк выплачивает вам дивиденды</div><div style="font-size:26px;font-weight:bold;margin-top:6px">+$50</div></div><p style="text-align:center">Карточку вытянула Маша</p>`);
+  await sleep(2200); closeSheet(); setMoney(players[2],50); log('Маша получает <b>$50</b> по карточке «Шанс»'); feed('<span style="color:#4fbf67">●</span> Маша: «Шанс» — дивиденды +$50'); await sleep(1300);
+
+  // --- Ход 4: Вы — аренда
+  setActive(0); $('rollBtn').disabled=false; $('rollBtn').textContent='Бросить кубики'; log('Ваш ход'); await sleep(800);
+  await humanRoll(4,3); log('Выпало <b>4 + 3</b>'); await move(players[0],7);
+  await payRent(0,16,14);
+
+  // --- Обмен
+  log('Нужна <b>Липовая</b>, чтобы собрать голубой набор'); await sleep(1200);
+  await tap($('tradeBtn')); fingerOff();
+  sheet(`<h3>Предложить обмен · Алекс</h3><p>Соберите полный набор цвета, чтобы строить дома</p>
+   <div class="trade"><div class="side"><div class="w">ВЫ ОТДАЁТЕ</div><div class="chip">$150</div></div><div class="arrow">⇄</div>
+   <div class="side"><div class="w">ВЫ ПОЛУЧАЕТЕ</div><div class="chip"><i style="background:${C.lblue}"></i>Липовая</div></div></div>
+   <div class="acts"><button class="btn sec">Отмена</button><button class="btn" id="send">Отправить</button></div>`);
+  await sleep(1800); await tap($('send')); fingerOff();
+  $('sheetBody').innerHTML=`<h3>Ожидание ответа…</h3><p>Алекс рассматривает предложение</p><div class="trade"><div class="side"><div class="w">ВЫ ОТДАЁТЕ</div><div class="chip">$150</div></div><div class="arrow">⇄</div><div class="side"><div class="w">ВЫ ПОЛУЧАЕТЕ</div><div class="chip"><i style="background:${C.lblue}"></i>Липовая</div></div></div>`;
+  await sleep(1500);
+  $('sheetBody').innerHTML=`<h3 style="color:#4fbf67">✓ Алекс принял обмен</h3><p>Набор «Голубой» собран — аренда удвоена, можно строить дома</p><div class="trade"><div class="side"><div class="w">ВЫ ОТДАЛИ</div><div class="chip">$150</div></div><div class="arrow">⇄</div><div class="side"><div class="w">ВЫ ПОЛУЧИЛИ</div><div class="chip"><i style="background:${C.lblue}"></i>Липовая</div></div></div>`;
+  setMoney(players[0],-150); await sleep(250); setMoney(players[1],150); own(8,0);
+  feed('<span style="color:#e5534b">●</span> Обмен: Вы ⇄ Алекс — Липовая за $150');
+  await sleep(1900); closeSheet(); await sleep(500);
+
+  // --- Строительство
+  await tap($('assetsBtn')); fingerOff();
+  const row=(i,h)=>`<div class="row"><i style="background:${C[cells[i].c]}"></i><div class="f">${cells[i].n}<small>аренда $${h?cells[i].r*5:cells[i].r*2}</small></div><div class="hs" id="hs${i}">${'<span></span>'.repeat(h)}</div><button class="mini" id="bh${i}">+ Дом $50</button></div>`;
+  sheet(`<h3>Мои активы <span class="badge">набор собран</span></h3><p>Баланс: $${players[0].m} · 3 участка</p><div class="assets">${row(6,0)}${row(8,0)}${row(9,0)}</div>`);
+  await sleep(1300);
+  for(const i of [9,6,8]){
+    await tap($('bh'+i)); setMoney(players[0],-50);
+    $('hs'+i).innerHTML='<span></span>'; $('hs'+i).previousElementSibling.querySelector('small').textContent='аренда $'+cells[i].r*5;
+    const h=document.createElement('div'); h.className='house'; cellEls[i].querySelector('.houses').appendChild(h);
+    await sleep(350);
+  }
+  fingerOff(); feed('<span style="color:#e5534b">●</span> Вы построили 3 дома на голубом наборе'); await sleep(1400); closeSheet();
+  log('Вы построили <b>3 дома</b>. Ход переходит Алексу'); await sleep(1300);
+
+  // --- Алекс, Маша
+  setActive(1); await botRoll(1,1,3); log('Алекс: <b>1 + 3</b>'); await move(players[1],4);
+  log('Алекс на <b>Парковке</b> — отдыхает'); await sleep(1100);
+  setActive(2); await botRoll(2,1,1); log('Маша: <b>1 + 1</b>'); $('dbl').classList.remove('on'); await move(players[2],2);
+  await payRent(2,9,40);
+  log('<b>Ваш ход</b> · баланс $'+players[0].m); setActive(0); $('rollBtn').disabled=false; $('rollBtn').textContent='Бросить кубики';
+  await sleep(1600);
+
+  // outro
+  const s=$('splash'); s.innerHTML=`<div class="tag">Референс · Telegram Mini App</div><div class="big">МАГНАТ</div>
+   <div class="sub" style="text-align:left;font-size:13px">✓ Комнаты на 2–6 игроков по ссылке<br>✓ Покупка участков, аренда, аукционы<br>✓ Карточки «Шанс» и «Казна»<br>✓ Обмены между игроками<br>✓ Дома и отели на полных наборах<br>✓ Таймер хода и лента событий</div>
+   <div class="sub" style="font-size:12px;color:#8a9aab">Пример интерфейса · не финальный дизайн</div><button class="btn" style="flex:none;padding:12px 28px" onclick="location.reload()">Смотреть ещё раз</button>`;
+  s.classList.remove('off');
+  window.__done=true;
+}
+run();
+</script>
+</body>
+</html>
