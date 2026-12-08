@@ -2,393 +2,810 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Магнат — референс мини-приложения</title>
-<meta name="viewport" content="width=390">
+<title>Магнат</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root{
     --bg:#17212b; --bg2:#0e1621; --card:#232e3c; --line:#2b3a4b; --text:#f5f5f5; --muted:#8a9aab;
-    --accent:#5288c1; --accent2:#64b5ef; --green:#4fbf67; --red:#e5534b;
+    --accent:#5288c1; --accent2:#64b5ef; --green:#4fbf67; --red:#e5534b; --k:1;
   }
-  *{box-sizing:border-box;margin:0;padding:0}
-  html,body{min-height:100%;background:var(--bg2);color:var(--text);
-    font-family:"DejaVu Sans",system-ui,sans-serif}
-  .app{position:relative;width:390px;height:844px;margin:0 auto;overflow:hidden;display:flex;flex-direction:column}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;background:var(--bg2);color:var(--text);font-family:"DejaVu Sans",-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  .app{position:relative;width:100%;max-width:480px;height:100%;margin:0 auto;overflow:hidden;display:flex;flex-direction:column}
+  button{font-family:inherit;cursor:pointer}
 
-  /* Telegram-like top bar */
-  .tg{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:var(--bg);
-    border-bottom:1px solid #101921;font-size:15px}
-  .tg .close{color:var(--accent2)} .tg .title{font-weight:bold} .tg .title small{display:block;font-size:10px;color:var(--muted);font-weight:normal;text-align:center}
-  .tg .dots{color:var(--accent2);font-size:20px;letter-spacing:1px}
+  .top{height:40px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:var(--bg);border-bottom:1px solid #101921}
+  .top .title{font-weight:bold;letter-spacing:2px;color:#ffd166}
+  .top .menu{background:none;border:none;color:var(--accent2);font-size:13px}
 
-  /* players */
-  .players{display:flex;gap:6px;padding:8px 8px 6px}
-  .pl{flex:1;background:var(--card);border-radius:10px;padding:6px 7px;display:flex;align-items:center;gap:6px;position:relative;
-    border:2px solid transparent;transition:border-color .3s, transform .3s}
-  .pl.active{border-color:var(--accent2);transform:translateY(-1px)}
-  .av{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:12px;flex:none}
-  .pl .nm{font-size:11px;color:var(--muted)} .pl .mn{font-size:13px;font-weight:bold}
-  .float{position:absolute;right:6px;top:-6px;font-weight:bold;font-size:14px;opacity:0;pointer-events:none}
-  .float.go{animation:fl 1.6s ease-out}
-  @keyframes fl{0%{opacity:0;transform:translateY(8px)}15%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
+  .players{display:flex;gap:5px;padding:6px 6px 5px;flex:none}
+  .pl{flex:1;min-width:0;background:var(--card);border-radius:10px;padding:5px 6px;display:flex;align-items:center;gap:5px;position:relative;
+    border:2px solid transparent;transition:border-color .3s,opacity .3s}
+  .pl.active{border-color:var(--accent2)}
+  .pl.out{opacity:.35}
+  .av{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:11px;flex:none;color:#fff}
+  .pl .nm{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pl .mn{font-size:12px;font-weight:bold}
+  .pl .jl{font-size:9px;color:#ffd166}
+  .float{position:absolute;right:4px;top:-6px;font-weight:bold;font-size:13px;opacity:0;pointer-events:none}
+  .float.go{animation:fl 1.5s ease-out}
+  @keyframes fl{0%{opacity:0;transform:translateY(8px)}15%{opacity:1}100%{opacity:0;transform:translateY(-20px)}}
 
-  /* board */
-  .boardwrap{padding:0 6px}
+  .boardwrap{display:flex;justify-content:center;padding:0 6px;flex:none}
   .board{position:relative;width:378px;height:378px;display:grid;
     grid-template-columns:1.5fr repeat(9,1fr) 1.5fr;grid-template-rows:1.5fr repeat(9,1fr) 1.5fr;gap:1px;
     background:#0b1118;border:1px solid #0b1118;border-radius:6px;overflow:hidden}
-  .cell{background:#1f2a37;position:relative;font-size:5.6px;line-height:1.05;text-align:center;color:#d8e1ea;
-    display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:1px;overflow:hidden}
-  .cell .band{position:absolute;left:0;right:0;height:6px}
-  .cell.b .band{top:0} .cell.t .band{bottom:0} .cell.l .band{right:0;left:auto;width:6px;height:auto;top:0;bottom:0} .cell.r .band{left:0;right:auto;width:6px;height:auto;top:0;bottom:0}
-  .cell .name{margin-top:7px;font-weight:bold;font-size:4.9px;letter-spacing:-.15px;white-space:nowrap}
-  .cell.t .name{margin-top:1px} .cell.t .price{margin-bottom:7px}
-  .cell.l .name{margin-top:1px;margin-right:6px} .cell.r .name{margin-top:1px;margin-left:6px}
+  .cell{background:#1f2a37;position:relative;font-size:calc(5.6px*var(--k));line-height:1.05;text-align:center;color:#d8e1ea;
+    display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:1px;overflow:hidden;cursor:pointer}
+  .cell.mort{filter:grayscale(1) brightness(.55)}
+  .cell .band{position:absolute;left:0;right:0;height:calc(6px*var(--k))}
+  .cell.b .band{top:0} .cell.t .band{bottom:0}
+  .cell.l .band{right:0;left:auto;width:calc(6px*var(--k));height:auto;top:0;bottom:0}
+  .cell.r .band{left:0;right:auto;width:calc(6px*var(--k));height:auto;top:0;bottom:0}
+  .cell .name{margin-top:calc(7px*var(--k));font-weight:bold;font-size:calc(4.9px*var(--k));letter-spacing:-.15px;white-space:nowrap}
+  .cell.t .name{margin-top:1px} .cell.t .price{margin-bottom:calc(7px*var(--k))}
+  .cell.l .name{margin-top:1px;margin-right:calc(6px*var(--k))} .cell.r .name{margin-top:1px;margin-left:calc(6px*var(--k))}
   .cell .price{color:var(--muted);margin-bottom:1px}
-  .cell .ico{font-size:10px;margin-top:2px;color:#ffd166}
-  .cell.corner{font-size:7px;justify-content:center;gap:2px;background:#243344}
-  .cell.corner .ico{font-size:15px;margin:0}
-  .owner{position:absolute;width:7px;height:7px;border-radius:50%;border:1px solid #0b1118;opacity:0;transform:scale(0);transition:all .4s}
-  .owner.on{opacity:1;transform:scale(1)}
-  .cell.b .owner{bottom:1px;right:1px} .cell.t .owner{top:1px;right:1px} .cell.l .owner,.cell.r .owner{bottom:1px;left:50%;margin-left:-3px}
+  .cell .ico{font-size:calc(10px*var(--k));margin-top:2px;color:#ffd166}
+  .cell.corner{font-size:calc(7px*var(--k));justify-content:center;gap:2px;background:#243344}
+  .cell.corner .ico{font-size:calc(15px*var(--k));margin:0}
+  .owner{position:absolute;width:calc(7px*var(--k));height:calc(7px*var(--k));border-radius:50%;border:1px solid #0b1118;display:none}
+  .owner.on{display:block;animation:pop .4s}
+  .cell.b .owner{bottom:1px;right:1px} .cell.t .owner{top:1px;right:1px}
+  .cell.l .owner,.cell.r .owner{bottom:1px;left:50%;margin-left:-3px}
   .houses{position:absolute;display:flex;gap:1px;top:0;left:50%;transform:translateX(-50%)}
-  .cell.l .houses{top:auto;left:auto;right:0;flex-direction:column;transform:none;top:2px}
-  .house{width:5px;height:5px;background:#4fbf67;border:1px solid #0b1118;animation:pop .4s}
-  @keyframes pop{0%{transform:scale(0)}70%{transform:scale(1.6)}100%{transform:scale(1)}}
+  .cell.t .houses{top:auto;bottom:0}
+  .cell.l .houses{left:auto;right:0;flex-direction:column;transform:none;top:1px}
+  .cell.r .houses{left:0;flex-direction:column;transform:none;top:1px}
+  .house{width:calc(5px*var(--k));height:calc(5px*var(--k));background:#4fbf67;border:1px solid #0b1118}
+  .house.hotel{background:#e5534b;width:calc(9px*var(--k))}
+  .cell.l .house.hotel,.cell.r .house.hotel{width:calc(5px*var(--k));height:calc(9px*var(--k))}
+  @keyframes pop{0%{transform:scale(0)}70%{transform:scale(1.5)}100%{transform:scale(1)}}
   .cell.flash{animation:flash .9s}
   @keyframes flash{0%,100%{box-shadow:inset 0 0 0 0 #fff0}40%{box-shadow:inset 0 0 0 2px #ffd166}}
 
   .center{grid-column:2/11;grid-row:2/11;background:radial-gradient(circle at 50% 40%,#1d3147,#142030);
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;position:relative}
-  .logo{font-size:30px;font-weight:bold;letter-spacing:4px;color:#ffd166;transform:rotate(-8deg);text-shadow:0 3px 0 #0006}
-  .logo small{display:block;font-size:9px;letter-spacing:2px;color:var(--muted);text-align:center;transform:none}
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(9px*var(--k));position:relative}
+  .logo{font-size:calc(28px*var(--k));font-weight:bold;letter-spacing:4px;color:#ffd166;transform:rotate(-8deg);text-shadow:0 3px 0 #0006}
   .dice{display:flex;gap:12px}
-  .die{width:44px;height:44px;background:#fff;border-radius:9px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
-    padding:6px;box-shadow:0 4px 0 #b9c3cc,0 6px 12px #0007}
+  .die{width:calc(42px*var(--k));height:calc(42px*var(--k));background:#fff;border-radius:9px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
+    padding:calc(6px*var(--k));box-shadow:0 4px 0 #b9c3cc,0 6px 12px #0007}
   .die.roll{animation:roll .12s linear infinite}
   @keyframes roll{0%{transform:rotate(0) translateY(0)}50%{transform:rotate(14deg) translateY(-6px)}100%{transform:rotate(-8deg) translateY(0)}}
-  .pip{width:8px;height:8px;border-radius:50%;background:#17212b;align-self:center;justify-self:center;visibility:hidden}
+  .pip{width:calc(8px*var(--k));height:calc(8px*var(--k));border-radius:50%;background:#17212b;align-self:center;justify-self:center;visibility:hidden}
   .pip.on{visibility:visible}
-  .log{font-size:10.5px;color:#c9d6e3;text-align:center;min-height:30px;padding:0 18px;line-height:1.35}
+  .log{font-size:calc(10.5px*var(--k));color:#c9d6e3;text-align:center;min-height:30px;padding:0 16px;line-height:1.35}
   .log b{color:#fff}
-  .dbl{font-size:11px;font-weight:bold;color:#ffd166;opacity:0;transition:opacity .3s;height:12px}
+  .dbl{font-size:calc(11px*var(--k));font-weight:bold;color:#ffd166;opacity:0;transition:opacity .3s;height:12px}
   .dbl.on{opacity:1}
 
-  .token{position:absolute;width:13px;height:13px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 4px #000a;
-    transition:left .17s ease, top .17s ease, transform .17s;z-index:5;margin:-6.5px 0 0 -6.5px}
-  .token.hop{transform:translateY(-5px) scale(1.15)}
+  .token{position:absolute;width:calc(13px*var(--k));height:calc(13px*var(--k));border-radius:50%;border:2px solid #fff;box-shadow:0 2px 4px #000a;
+    transition:left .14s ease,top .14s ease,transform .14s;z-index:5;transform:translate(-50%,-50%);pointer-events:none}
+  .token.hop{transform:translate(-50%,-50%) translateY(-5px) scale(1.15)}
 
-  /* bottom panel */
-  .panel{flex:1;display:flex;flex-direction:column;padding:10px 10px 14px;gap:8px}
-  .turn{display:flex;align-items:center;justify-content:space-between;background:var(--card);border-radius:12px;padding:10px 12px}
-  .turn .lbl{font-size:12px;color:var(--muted)} .turn .who{font-size:15px;font-weight:bold}
-  .timer{font-size:12px;color:var(--muted)}
-  .acts{display:flex;gap:8px}
-  .btn{flex:1;border:none;border-radius:12px;padding:14px 0;font-size:15px;font-weight:bold;color:#fff;background:var(--accent);
-    font-family:inherit;transition:transform .1s, filter .2s, opacity .3s}
+  .panel{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 8px 10px;gap:7px}
+  .turn{display:flex;align-items:center;justify-content:space-between;background:var(--card);border-radius:12px;padding:8px 12px;flex:none}
+  .turn .lbl{font-size:11px;color:var(--muted)} .turn .who{font-size:15px;font-weight:bold}
+  .turn .bal{font-size:13px;color:var(--muted);text-align:right}
+  .acts{display:flex;gap:8px;flex:none}
+  .btn{flex:1;border:none;border-radius:12px;padding:13px 0;font-size:15px;font-weight:bold;color:#fff;background:var(--accent);transition:transform .1s,filter .2s,opacity .3s}
+  .btn:active{transform:scale(.96)}
   .btn.sec{background:var(--card);color:var(--accent2)}
-  .btn.press{transform:scale(.95);filter:brightness(1.25)}
-  .btn:disabled{opacity:.45}
-  .feed{background:var(--card);border-radius:12px;padding:8px 12px;font-size:11px;color:#b5c3d1;flex:1;overflow:hidden;display:flex;flex-direction:column;gap:4px}
+  .btn.green{background:#3a9d55} .btn.red{background:#c0443d}
+  .btn:disabled{opacity:.4;pointer-events:none}
+  .feed{background:var(--card);border-radius:12px;padding:8px 12px;font-size:11px;color:#b5c3d1;flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
   .feed .h{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px}
   .feed div.e{animation:fin .4s}
   @keyframes fin{from{opacity:0;transform:translateY(-4px)}}
 
-  /* bottom sheet */
-  .dim{position:absolute;inset:0;background:#0008;opacity:0;pointer-events:none;transition:opacity .3s;z-index:20}
-  .dim.on{opacity:1}
-  .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:18px 18px 0 0;padding:10px 16px 22px;
-    transform:translateY(105%);transition:transform .38s cubic-bezier(.2,.9,.3,1);z-index:21}
+  .dim{position:absolute;inset:0;background:#0009;opacity:0;pointer-events:none;transition:opacity .3s;z-index:20}
+  .dim.on{opacity:1;pointer-events:auto}
+  .sheet{position:absolute;left:0;right:0;bottom:0;max-height:88%;overflow-y:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:10px 14px 20px;
+    transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.9,.3,1);z-index:21}
   .sheet.on{transform:translateY(0)}
   .grab{width:36px;height:4px;border-radius:2px;background:#3a4a5c;margin:0 auto 12px}
   .deed{border-radius:12px;overflow:hidden;background:#fff;color:#17212b;margin-bottom:12px}
-  .deed .hd{padding:12px;text-align:center;color:#fff;font-weight:bold;font-size:17px}
-  .deed .hd small{display:block;font-size:10px;font-weight:normal;opacity:.85;letter-spacing:1px;text-transform:uppercase}
+  .deed .hd{padding:11px;text-align:center;color:#fff;font-weight:bold;font-size:17px;text-shadow:0 1px 2px #0005}
+  .deed .hd small{display:block;font-size:10px;font-weight:normal;opacity:.9;letter-spacing:1px;text-transform:uppercase}
   .deed table{width:100%;font-size:12px;border-collapse:collapse}
   .deed td{padding:5px 14px} .deed td:last-child{text-align:right;font-weight:bold}
   .deed tr:nth-child(odd){background:#f1f4f7}
+  .deed tr.cur{background:#ffe9a8}
   .sheet h3{font-size:16px;margin-bottom:4px} .sheet p{font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.4}
-  .chance{background:linear-gradient(135deg,#f7b733,#fc4a1a);border-radius:14px;padding:22px 16px;text-align:center;margin-bottom:12px;color:#fff}
-  .chance .q{font-size:40px;font-weight:bold} .chance .t{font-size:15px;font-weight:bold;margin-top:6px}
-  .trade{display:flex;gap:8px;align-items:stretch;margin-bottom:12px}
-  .trade .side{flex:1;background:var(--card);border-radius:12px;padding:10px;font-size:12px}
-  .trade .side .w{color:var(--muted);font-size:10px;margin-bottom:6px}
-  .chip{display:flex;align-items:center;gap:6px;background:#2d3b4c;border-radius:8px;padding:6px;margin-top:4px;font-weight:bold}
-  .chip i{width:10px;height:14px;border-radius:2px;display:inline-block}
-  .arrow{display:flex;align-items:center;color:var(--accent2);font-size:18px}
-  .assets .row{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:10px;padding:9px 10px;margin-bottom:6px;font-size:13px}
-  .assets .row i{width:8px;height:26px;border-radius:3px}
-  .assets .row .f{flex:1} .assets .row small{display:block;color:var(--muted);font-size:10px}
-  .mini{border:none;background:var(--green);color:#fff;border-radius:8px;padding:7px 10px;font-weight:bold;font-size:12px;font-family:inherit;transition:transform .1s}
-  .mini.press{transform:scale(.9)}
-  .hs{display:flex;gap:2px;margin-left:4px} .hs span{width:8px;height:8px;background:var(--green);border-radius:1px}
-  .badge{display:inline-block;background:var(--green);color:#fff;font-size:10px;border-radius:6px;padding:2px 6px;margin-left:6px}
+  .card{border-radius:14px;padding:20px 16px;text-align:center;margin-bottom:12px;color:#fff}
+  .card.chance{background:linear-gradient(135deg,#f7b733,#fc4a1a)} .card.chest{background:linear-gradient(135deg,#36d1dc,#5b86e5)}
+  .card .q{font-size:34px;font-weight:bold} .card .t{font-size:14px;font-weight:bold;margin-top:4px;letter-spacing:2px}
+  .card .x{font-size:15px;margin-top:10px;line-height:1.4}
 
-  /* finger */
-  .finger{position:absolute;width:44px;height:44px;border-radius:50%;background:#ffffff55;border:2px solid #ffffffaa;
-    z-index:50;pointer-events:none;opacity:0;transition:left .45s ease, top .45s ease, opacity .25s;margin:-22px 0 0 -22px}
-  .finger.on{opacity:1} .finger.tap{animation:tap .3s}
-  @keyframes tap{50%{transform:scale(.7);background:#ffffff99}}
+  .assets .grp{margin-bottom:8px}
+  .assets .row{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:10px;padding:8px;margin-bottom:5px;font-size:13px}
+  .assets .row i{width:8px;align-self:stretch;border-radius:3px;flex:none}
+  .assets .row .f{flex:1;min-width:0} .assets .row small{display:block;color:var(--muted);font-size:10px}
+  .mini{border:none;background:#3a9d55;color:#fff;border-radius:8px;padding:6px 8px;font-weight:bold;font-size:11px;white-space:nowrap}
+  .mini.gray{background:#3a4a5c} .mini.org{background:#b9772c}
+  .mini:disabled{opacity:.3}
+  .hs{display:flex;gap:2px} .hs span{width:7px;height:7px;background:var(--green);border-radius:1px} .hs span.h{background:var(--red);width:12px}
+  .need{background:#3a1f22;border:1px solid #c0443d;color:#ffb3ae;border-radius:10px;padding:8px 10px;font-size:12px;margin-bottom:10px}
 
-  /* intro / outro */
-  .splash{position:absolute;inset:0;z-index:60;background:radial-gradient(circle at 50% 35%,#24476b,#0e1621 70%);display:flex;flex-direction:column;
-    align-items:center;justify-content:center;gap:14px;transition:opacity .6s;text-align:center;padding:30px}
-  .splash.off{opacity:0;pointer-events:none}
-  .splash .big{font-size:46px;font-weight:bold;letter-spacing:6px;color:#ffd166;transform:rotate(-6deg)}
-  .splash .sub{color:#c9d6e3;font-size:14px;line-height:1.5}
-  .splash .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:5px 12px}
-  .lobby{display:flex;gap:10px;margin-top:6px}
-  .lobby .av{width:40px;height:40px;font-size:16px;animation:pop .5s backwards}
+  .tr-p{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .tr-p button{border:2px solid transparent;background:var(--card);color:#fff;border-radius:10px;padding:6px 10px;font-size:12px;display:flex;align-items:center;gap:6px}
+  .tr-p button.on{border-color:var(--accent2)}
+  .tr-cols{display:flex;gap:8px;margin-bottom:12px}
+  .tr-col{flex:1;min-width:0;background:var(--card);border-radius:12px;padding:8px}
+  .tr-col .w{color:var(--muted);font-size:10px;margin-bottom:6px;text-transform:uppercase}
+  .chip{display:flex;align-items:center;gap:6px;background:#2d3b4c;border:2px solid transparent;border-radius:8px;padding:5px 6px;margin-top:4px;font-size:11px;font-weight:bold;width:100%;color:#fff;text-align:left}
+  .chip.on{border-color:#ffd166;background:#3d4a2c}
+  .chip i{width:8px;height:14px;border-radius:2px;flex:none}
+  .money{display:flex;align-items:center;justify-content:space-between;margin-top:8px;background:#2d3b4c;border-radius:8px;padding:4px}
+  .money button{width:30px;height:26px;border:none;border-radius:6px;background:#3a4a5c;color:#fff;font-size:15px;font-weight:bold}
+  .money span{font-weight:bold;font-size:13px}
+  .empty{color:var(--muted);font-size:11px;padding:4px 0}
+
+  .splash{position:absolute;inset:0;z-index:60;background:radial-gradient(circle at 50% 30%,#24476b,#0e1621 70%);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;overflow-y:auto}
+  .splash.off{display:none}
+  .splash .big{font-size:44px;font-weight:bold;letter-spacing:6px;color:#ffd166;transform:rotate(-6deg)}
+  .splash .sub{color:#c9d6e3;font-size:13px;line-height:1.5}
+  .setup{width:100%;max-width:360px;display:flex;flex-direction:column;gap:8px}
+  .srow{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:8px}
+  .srow input{flex:1;min-width:0;background:#2d3b4c;border:none;border-radius:8px;color:#fff;padding:9px;font-size:14px;font-family:inherit}
+  .srow .tp{border:none;border-radius:8px;padding:9px 10px;font-size:12px;font-weight:bold;background:#3a4a5c;color:#fff;width:84px}
+  .srow .tp.h{background:var(--accent)}
+  .srow .rm{border:none;background:none;color:var(--muted);font-size:18px;width:22px}
+  .add{border:1px dashed #3a4a5c;background:none;color:var(--accent2);border-radius:12px;padding:10px;font-size:13px}
+  .rules{font-size:11px;color:var(--muted);line-height:1.5;text-align:left;max-width:360px}
 </style>
 </head>
 <body>
 <div class="app" id="app">
-  <div class="tg"><span class="close">✕ Закрыть</span><span class="title">Магнат<small>мини-приложение</small></span><span class="dots">⋯</span></div>
-
+  <div class="top"><span class="title">МАГНАТ</span><button class="menu" id="menuBtn">Новая игра</button></div>
   <div class="players" id="players"></div>
-
-  <div class="boardwrap">
+  <div class="boardwrap" id="boardwrap">
     <div class="board" id="board">
       <div class="center">
-        <div class="logo">МАГНАТ<small>КОМНАТА #4821</small></div>
+        <div class="logo">МАГНАТ</div>
         <div class="dice"><div class="die" id="d1"></div><div class="die" id="d2"></div></div>
-        <div class="dbl" id="dbl">ДУБЛЬ! Ещё бросок</div>
-        <div class="log" id="log">Игра началась. Ходит <b>Вы</b></div>
+        <div class="dbl" id="dbl">ДУБЛЬ!</div>
+        <div class="log" id="log"></div>
       </div>
     </div>
   </div>
-
   <div class="panel">
-    <div class="turn"><div><div class="lbl">Сейчас ходит</div><div class="who" id="who">Вы</div></div><div class="timer" id="timer">⏱ 0:30</div></div>
+    <div class="turn"><div><div class="lbl">Сейчас ходит</div><div class="who" id="who">—</div></div><div class="bal" id="bal"></div></div>
+    <div class="acts"><button class="btn" id="mainBtn" disabled>Бросить кубики</button></div>
     <div class="acts">
-      <button class="btn" id="rollBtn">Бросить кубики</button>
-    </div>
-    <div class="acts">
-      <button class="btn sec" id="assetsBtn">Мои активы</button>
-      <button class="btn sec" id="tradeBtn">Обмен</button>
+      <button class="btn sec" id="assetsBtn" disabled>Мои активы</button>
+      <button class="btn sec" id="tradeBtn" disabled>Обмен</button>
     </div>
     <div class="feed" id="feed"><div class="h">События</div></div>
   </div>
-
   <div class="dim" id="dim"></div>
   <div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
-  <div class="finger" id="finger"></div>
-
-  <div class="splash" id="splash">
-    <div class="tag">Референс · Telegram Mini App</div>
-    <div class="big">МАГНАТ</div>
-    <div class="sub">Классическая настольная игра про недвижимость<br>прямо в Telegram — играй с друзьями онлайн</div>
-    <div class="lobby">
-      <div class="av" style="background:#e5534b">В</div>
-      <div class="av" style="background:#4c8dff;animation-delay:.2s">А</div>
-      <div class="av" style="background:#4fbf67;animation-delay:.4s">М</div>
-    </div>
-    <div class="sub" style="font-size:12px;color:#8a9aab">3 игрока в комнате · старт через 3…</div>
-  </div>
+  <div class="splash" id="splash"></div>
 </div>
 
 <script>
-const C = { brown:'#8b5a3c', lblue:'#7ec8f0', pink:'#d65db1', orange:'#f39c3d', red:'#e5534b', yellow:'#f2d23c', green:'#3fae5a', blue:'#3b5bdb' };
-const cells = [
- {n:'СТАРТ',corner:1,ico:'→',sub:'+200'},
- {n:'Рыбацкая',c:'brown',p:60},{n:'Казна',ico:'♦'},{n:'Портовая',c:'brown',p:60},{n:'Налог',ico:'%',p:200},
- {n:'Вокзал С.',ico:'■',p:200},{n:'Садовая',c:'lblue',p:100,r:6},{n:'Шанс',ico:'?'},{n:'Липовая',c:'lblue',p:100,r:6},{n:'Вишнёвая',c:'lblue',p:120,r:8},
- {n:'ТЮРЬМА',corner:1,ico:'▦'},
- {n:'Театральн.',c:'pink',p:140},{n:'Энергия',ico:'ϟ',p:150},{n:'Оперная',c:'pink',p:140},{n:'Балетная',c:'pink',p:160},
- {n:'Вокзал В.',ico:'■',p:200},{n:'Речная',c:'orange',p:180,r:14},{n:'Казна',ico:'♦'},{n:'Мостовая',c:'orange',p:180},{n:'Набережная',c:'orange',p:200},
- {n:'ПАРКОВКА',corner:1,ico:'P'},
- {n:'Солнечная',c:'red',p:220},{n:'Шанс',ico:'?'},{n:'Звёздная',c:'red',p:220},{n:'Лунная',c:'red',p:240},
- {n:'Вокзал Ю.',ico:'■',p:200},{n:'Янтарная',c:'yellow',p:260},{n:'Золотая',c:'yellow',p:260},{n:'Водоканал',ico:'≈',p:150},{n:'Медовая',c:'yellow',p:280},
- {n:'В ТЮРЬМУ',corner:1,ico:'!'},
- {n:'Изумрудная',c:'green',p:300},{n:'Малахит',c:'green',p:300},{n:'Казна',ico:'♦'},{n:'Нефритовая',c:'green',p:320},
- {n:'Вокзал З.',ico:'■',p:200},{n:'Шанс',ico:'?'},{n:'Сапфировая',c:'blue',p:350},{n:'Роскошь',ico:'◆',p:100},{n:'Алмазная',c:'blue',p:400},
+/* ================== Telegram ================== */
+const tg = window.Telegram && window.Telegram.WebApp;
+try { if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor('#17212b'); tg.setBackgroundColor && tg.setBackgroundColor('#0e1621'); } } catch (e) {}
+const haptic = (t) => { try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred(t || 'light'); } catch (e) {} };
+const tgName = (() => { try { return tg.initDataUnsafe.user.first_name || ''; } catch (e) { return ''; } })();
+
+/* ================== Данные поля ================== */
+const G = {
+  brown:{c:'#8b5a3c',h:50,n:'Коричневый'}, lblue:{c:'#7ec8f0',h:50,n:'Голубой'}, pink:{c:'#d65db1',h:100,n:'Розовый'},
+  orange:{c:'#f39c3d',h:100,n:'Оранжевый'}, red:{c:'#e5534b',h:150,n:'Красный'}, yellow:{c:'#f2d23c',h:150,n:'Жёлтый'},
+  green:{c:'#3fae5a',h:200,n:'Зелёный'}, blue:{c:'#3b5bdb',h:200,n:'Синий'}
+};
+const S = (n,g,p,r) => ({t:'street',n,g,p,r});
+const R = (n) => ({t:'rail',n,ico:'■',p:200});
+const CH = () => ({t:'chance',n:'Шанс',ico:'?'});
+const CB = () => ({t:'chest',n:'Казна',ico:'♦'});
+const CELLS = [
+  {t:'go',n:'СТАРТ',ico:'→',sub:'+200'},
+  S('Рыбацкая','brown',60,[2,10,30,90,160,250]), CB(), S('Портовая','brown',60,[4,20,60,180,320,450]), {t:'tax',n:'Налог',ico:'%',p:200},
+  R('Вокзал С.'), S('Садовая','lblue',100,[6,30,90,270,400,550]), CH(), S('Липовая','lblue',100,[6,30,90,270,400,550]), S('Вишнёвая','lblue',120,[8,40,100,300,450,600]),
+  {t:'jail',n:'ТЮРЬМА',ico:'▦'},
+  S('Театральн.','pink',140,[10,50,150,450,625,750]), {t:'util',n:'Энергия',ico:'ϟ',p:150}, S('Оперная','pink',140,[10,50,150,450,625,750]), S('Балетная','pink',160,[12,60,180,500,700,900]),
+  R('Вокзал В.'), S('Речная','orange',180,[14,70,200,550,750,950]), CB(), S('Мостовая','orange',180,[14,70,200,550,750,950]), S('Набережная','orange',200,[16,80,220,600,800,1000]),
+  {t:'park',n:'ПАРКОВКА',ico:'P'},
+  S('Солнечная','red',220,[18,90,250,700,875,1050]), CH(), S('Звёздная','red',220,[18,90,250,700,875,1050]), S('Лунная','red',240,[20,100,300,750,925,1100]),
+  R('Вокзал Ю.'), S('Янтарная','yellow',260,[22,110,330,800,975,1150]), S('Золотая','yellow',260,[22,110,330,800,975,1150]), {t:'util',n:'Водоканал',ico:'≈',p:150}, S('Медовая','yellow',280,[24,120,360,850,1025,1200]),
+  {t:'gojail',n:'В ТЮРЬМУ',ico:'!'},
+  S('Изумрудная','green',300,[26,130,390,900,1100,1275]), S('Малахит','green',300,[26,130,390,900,1100,1275]), CB(), S('Нефритовая','green',320,[28,150,450,1000,1200,1400]),
+  R('Вокзал З.'), CH(), S('Сапфировая','blue',350,[35,175,500,1100,1300,1500]), {t:'tax',n:'Роскошь',ico:'◆',p:100}, S('Алмазная','blue',400,[50,200,600,1400,1700,2000]),
 ];
-function pos(i){ // grid row/col (1-based)
-  if(i<=10) return {r:11,c:11-i,side:'b'};
-  if(i<=20) return {r:11-(i-10),c:1,side:'l'};
-  if(i<=30) return {r:1,c:1+(i-20),side:'t'};
-  return {r:1+(i-30),c:11,side:'r'};
+const BUYABLE = i => ['street','rail','util'].includes(CELLS[i].t);
+const GROUP = g => CELLS.map((c,i)=>c.g===g?i:-1).filter(i=>i>=0);
+const COLORS = ['#e5534b','#4c8dff','#4fbf67','#e0a526'];
+const OFFS = [[-4,-4],[4,-4],[-4,4],[4,4]];
+
+/* ================== Состояние ================== */
+let players = [], P = {}, cur = 0, gameId = 0, decks = {};
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const fmt = n => '$' + n;
+class GameOver extends Error {}
+let myGame = 0;
+async function wait(ms){ const g = myGame; await sleep(ms); if (g !== gameId) throw new GameOver(); }
+
+/* ================== Поле ================== */
+function pos(i){
+  if (i <= 10) return {r:11, c:11-i, side:'b'};
+  if (i <= 20) return {r:11-(i-10), c:1, side:'l'};
+  if (i <= 30) return {r:1, c:1+(i-20), side:'t'};
+  return {r:1+(i-30), c:11, side:'r'};
 }
-const board=document.getElementById('board');
-const cellEls=[];
-cells.forEach((d,i)=>{
-  const p=pos(i), el=document.createElement('div');
-  el.className='cell '+p.side+(d.corner?' corner':'');
-  el.style.gridRow=p.r; el.style.gridColumn=p.c;
-  let h='';
-  if(d.c) h+=`<div class="band" style="background:${C[d.c]}"></div><div class="name">${d.n}</div>`;
-  else if(d.corner) h+=`<div class="ico">${d.ico}</div><div>${d.n}</div>${d.sub?`<div style="color:#4fbf67">${d.sub}</div>`:''}`;
-  else h+=`<div class="ico">${d.ico}</div><div class="name" style="margin-top:0">${d.n}</div>`;
-  if(d.p && !d.corner) h+=`<div class="price">$${d.p}</div>`;
-  h+='<div class="owner"></div><div class="houses"></div>';
-  el.innerHTML=h; board.appendChild(el); cellEls[i]=el;
-});
-// centers in % (fractions: 1.5 + 9*1 + 1.5 = 12)
-function edge(k){ return k===1?0.75: k===11?11.25: 1.5+(k-2)+0.5 }
-function center(i){ const p=pos(i); return {x:edge(p.c)/12*100, y:edge(p.r)/12*100}; }
+const edge = k => k===1 ? 0.75 : k===11 ? 11.25 : 1.5+(k-2)+0.5;
+function center(i){ const p = pos(i); return {x:edge(p.c)/12*100, y:edge(p.r)/12*100}; }
 
-const players=[
-  {n:'Вы',col:'#e5534b',m:1500,at:0,off:[-4,-3]},
-  {n:'Алекс',col:'#4c8dff',m:1500,at:0,off:[4,-3]},
-  {n:'Маша',col:'#4fbf67',m:1500,at:0,off:[0,4]},
-];
-const plWrap=document.getElementById('players');
-players.forEach((p,k)=>{
-  const el=document.createElement('div'); el.className='pl'+(k===0?' active':'');
-  el.innerHTML=`<div class="av" style="background:${p.col}">${p.n[0]}</div><div><div class="nm">${p.n}</div><div class="mn">$${p.m}</div></div><div class="float"></div>`;
-  plWrap.appendChild(el); p.el=el;
-  const t=document.createElement('div'); t.className='token'; t.style.background=p.col; board.appendChild(t); p.tok=t; place(p);
+const board = $('board'), cellEls = [];
+CELLS.forEach((d,i) => {
+  const p = pos(i), el = document.createElement('div');
+  const corner = ['go','jail','park','gojail'].includes(d.t);
+  el.className = 'cell ' + p.side + (corner ? ' corner' : '');
+  el.style.gridRow = p.r; el.style.gridColumn = p.c;
+  let h = '';
+  if (d.t === 'street') h += `<div class="band" style="background:${G[d.g].c}"></div><div class="name">${d.n}</div>`;
+  else if (corner) h += `<div class="ico">${d.ico}</div><div>${d.n}</div>${d.sub ? `<div style="color:#4fbf67">${d.sub}</div>` : ''}`;
+  else h += `<div class="ico">${d.ico}</div><div class="name" style="margin-top:0">${d.n}</div>`;
+  if (d.p && !corner) h += `<div class="price">${fmt(d.p)}</div>`;
+  h += '<div class="owner"></div><div class="houses"></div>';
+  el.innerHTML = h;
+  el.onclick = () => showCellInfo(i);
+  board.appendChild(el); cellEls[i] = el;
 });
-function place(p){ const c=center(p.at); p.tok.style.left=`calc(${c.x}% + ${p.off[0]}px)`; p.tok.style.top=`calc(${c.y}% + ${p.off[1]}px)`; }
 
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const $=id=>document.getElementById(id);
-const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
-function face(el,v){ el.innerHTML=[...Array(9)].map((_,i)=>`<div class="pip ${PIPS[v].includes(i)?'on':''}"></div>`).join(''); }
+function fit(){
+  const app = $('app'), w = app.clientWidth, h = app.clientHeight;
+  const bw = Math.max(260, Math.min(w - 12, 468, h - 40 - 52 - 230));
+  board.style.width = board.style.height = bw + 'px';
+  document.documentElement.style.setProperty('--k', (bw/378).toFixed(3));
+}
+window.addEventListener('resize', fit); fit();
+try { tg && tg.onEvent && tg.onEvent('viewportChanged', fit); } catch(e){}
+
+const PIPS = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+function face(el,v){ el.innerHTML = [...Array(9)].map((_,i)=>`<div class="pip ${PIPS[v].includes(i)?'on':''}"></div>`).join(''); }
 face($('d1'),5); face($('d2'),2);
 
-function log(h){ $('log').innerHTML=h; }
-function feed(h){ const f=$('feed'); const d=document.createElement('div'); d.className='e'; d.innerHTML=h; f.insertBefore(d,f.children[1]); while(f.children.length>6) f.lastChild.remove(); }
-function setMoney(p,delta){
-  p.m+=delta; p.el.querySelector('.mn').textContent='$'+p.m;
-  const fl=p.el.querySelector('.float'); fl.textContent=(delta>0?'+':'−')+'$'+Math.abs(delta); fl.style.color=delta>0?'#4fbf67':'#e5534b';
-  fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+/* ================== Рендер ================== */
+function renderPlayers(){
+  const wrap = $('players'); wrap.innerHTML = '';
+  players.forEach((p,k) => {
+    const el = document.createElement('div');
+    el.className = 'pl' + (k===cur ? ' active' : '') + (p.out ? ' out' : '');
+    el.innerHTML = `<div class="av" style="background:${p.col}">${p.name[0].toUpperCase()}</div><div style="min-width:0"><div class="nm">${p.name}${p.bot?' ·бот':''}</div><div class="mn">${p.out?'банкрот':fmt(p.m)}</div>${p.jail?'<div class="jl">в тюрьме</div>':''}</div><div class="float"></div>`;
+    wrap.appendChild(el); p.el = el;
+  });
+  const p = players[cur];
+  if (p) { $('who').textContent = p.name; $('who').style.color = p.col; $('bal').innerHTML = `Баланс<br><b style="color:#fff">${fmt(p.m)}</b>`; }
 }
-function setActive(k){ players.forEach((p,i)=>p.el.classList.toggle('active',i===k)); $('who').textContent=players[k].n; }
+function floatMoney(p, delta){
+  if (!p.el) return;
+  const fl = p.el.querySelector('.float'); fl.textContent = (delta>0?'+':'−') + fmt(Math.abs(delta));
+  fl.style.color = delta>0 ? '#4fbf67' : '#e5534b'; fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+}
+function money(p, delta){
+  if (!delta) return;
+  p.m += delta; renderPlayers(); floatMoney(p, delta);
+}
+function renderBoard(){
+  CELLS.forEach((c,i) => {
+    if (!BUYABLE(i)) return;
+    const s = P[i], el = cellEls[i], o = el.querySelector('.owner');
+    if (s.o >= 0) { o.style.background = players[s.o].col; o.classList.add('on'); } else o.classList.remove('on');
+    el.classList.toggle('mort', s.m);
+    const hs = el.querySelector('.houses');
+    const want = s.h === 5 ? '<div class="house hotel"></div>' : '<div class="house"></div>'.repeat(s.h);
+    if (hs.innerHTML !== want) hs.innerHTML = want;
+  });
+}
+function placeToken(p){
+  const c = center(p.at), k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--k')) || 1;
+  p.tok.style.left = `calc(${c.x}% + ${p.off[0]*k}px)`; p.tok.style.top = `calc(${c.y}% + ${p.off[1]*k}px)`;
+}
+function log(h){ $('log').innerHTML = h; }
+function feed(h, p){
+  const f = $('feed'), d = document.createElement('div'); d.className = 'e';
+  d.innerHTML = (p ? `<span style="color:${p.col}">●</span> ` : '') + h;
+  f.insertBefore(d, f.children[1]); while (f.children.length > 40) f.lastChild.remove();
+}
+function flash(i){ const el = cellEls[i]; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
 
-const finger=$('finger');
-async function tap(el){
-  const r=el.getBoundingClientRect(), a=$('app').getBoundingClientRect();
-  finger.style.left=(r.left-a.left+r.width/2)+'px'; finger.style.top=(r.top-a.top+r.height/2)+'px';
-  finger.classList.add('on'); await sleep(550);
-  finger.classList.remove('tap'); void finger.offsetWidth; finger.classList.add('tap'); el.classList.add('press');
-  await sleep(180); el.classList.remove('press'); await sleep(150);
+/* ================== Правила ================== */
+const owned = pi => Object.keys(P).map(Number).filter(i => P[i].o === pi);
+const ownsSet = (pi, g, own = i => P[i].o) => GROUP(g).every(i => own(i) === pi);
+const railsOwned = pi => [5,15,25,35].filter(i => P[i].o === pi).length;
+function rentOf(i, dice){
+  const c = CELLS[i], s = P[i];
+  if (s.o < 0 || s.m) return 0;
+  if (c.t === 'street') return s.h > 0 ? c.r[s.h] : c.r[0] * (ownsSet(s.o, c.g) ? 2 : 1);
+  if (c.t === 'rail') return 25 * Math.pow(2, railsOwned(s.o) - 1);
+  if (c.t === 'util') return dice * ([12,28].every(j => P[j].o === s.o) ? 10 : 4);
+  return 0;
 }
-function fingerOff(){ finger.classList.remove('on'); }
+const houseCost = i => G[CELLS[i].g].h;
+const groupH = g => GROUP(g).map(i => P[i].h);
+function canBuild(pi, i){
+  const c = CELLS[i], s = P[i];
+  if (c.t !== 'street' || s.o !== pi || s.h >= 5) return false;
+  if (!ownsSet(pi, c.g) || GROUP(c.g).some(j => P[j].m)) return false;
+  return s.h <= Math.min(...groupH(c.g)) && players[pi].m >= houseCost(i);
+}
+const canSell = i => P[i].h > 0 && P[i].h >= Math.max(...groupH(CELLS[i].g));
+const groupClear = i => CELLS[i].t !== 'street' || groupH(CELLS[i].g).every(h => h === 0);
+const canMortgage = i => P[i].o >= 0 && !P[i].m && groupClear(i);
+const unmortCost = i => Math.ceil(CELLS[i].p / 2 * 1.1);
 
-async function roll(a,b){
-  const d1=$('d1'),d2=$('d2'); d1.classList.add('roll'); d2.classList.add('roll');
-  for(let i=0;i<9;i++){ face(d1,1+Math.floor(Math.random()*6)); face(d2,1+Math.floor(Math.random()*6)); await sleep(80); }
-  d1.classList.remove('roll'); d2.classList.remove('roll'); face(d1,a); face(d2,b);
-  $('dbl').classList.toggle('on',a===b);
-  await sleep(450);
+function build(i){ const p = players[P[i].o]; P[i].h++; money(p, -houseCost(i)); renderBoard();
+  feed(`${p.name} строит ${P[i].h===5?'отель':'дом'}: ${CELLS[i].n} (−${fmt(houseCost(i))})`, p); }
+function sellHouse(i){ const p = players[P[i].o]; P[i].h--; money(p, houseCost(i)/2); renderBoard();
+  feed(`${p.name} продаёт постройку: ${CELLS[i].n} (+${fmt(houseCost(i)/2)})`, p); }
+function mortgage(i){ const p = players[P[i].o]; P[i].m = true; money(p, CELLS[i].p/2); renderBoard();
+  feed(`${p.name} закладывает ${CELLS[i].n} (+${fmt(CELLS[i].p/2)})`, p); }
+function unmortgage(i){ const p = players[P[i].o]; P[i].m = false; money(p, -unmortCost(i)); renderBoard();
+  feed(`${p.name} выкупает ${CELLS[i].n} (−${fmt(unmortCost(i))})`, p); }
+function netWorth(p){ return p.m + owned(p.idx).reduce((a,i)=>a + (P[i].m?0:CELLS[i].p/2) + P[i].h*(CELLS[i].t==='street'?houseCost(i)/2:0),0); }
+
+/* ================== Шторка ================== */
+let sheetResolve = null, sheetDismiss = false, sheetHandler = null;
+function openSheet(html, {dismiss=false, handler=null} = {}){
+  if (sheetResolve) closeSheet('replaced');
+  $('sheetBody').innerHTML = html; sheetDismiss = dismiss; sheetHandler = handler;
+  $('dim').classList.add('on'); $('sheet').classList.add('on'); $('sheet').scrollTop = 0;
+  return new Promise(r => sheetResolve = r);
 }
-async function move(p,steps){
-  for(let s=0;s<steps;s++){
-    p.at=(p.at+1)%40; p.tok.classList.add('hop'); place(p); await sleep(170); p.tok.classList.remove('hop'); await sleep(40);
+function setSheet(html){ $('sheetBody').innerHTML = html; }
+function closeSheet(v){
+  $('dim').classList.remove('on'); $('sheet').classList.remove('on');
+  const r = sheetResolve; sheetResolve = null; sheetHandler = null; r && r(v);
+}
+$('sheet').addEventListener('click', e => {
+  const b = e.target.closest('[data-v],[data-a]'); if (!b || b.disabled) return;
+  if (b.dataset.v !== undefined) closeSheet(b.dataset.v);
+  else if (sheetHandler) sheetHandler(b.dataset.a, b.dataset.i, b);
+});
+$('dim').onclick = () => { if (sheetDismiss) closeSheet('close'); };
+function sheetOpen(){ return !!sheetResolve; }
+
+function deedHtml(i){
+  const c = CELLS[i], s = P[i];
+  const own = s.o >= 0 ? `<p style="text-align:center">Владелец: <b style="color:${players[s.o].col}">${players[s.o].name}</b>${s.m?' · <b style="color:#e5534b">заложено</b>':''}</p>` : `<p style="text-align:center">Свободный участок</p>`;
+  if (c.t === 'street'){
+    const set = s.o>=0 && ownsSet(s.o,c.g);
+    const row = (t,v,on) => `<tr class="${on?'cur':''}"><td>${t}</td><td>${fmt(v)}</td></tr>`;
+    return `<div class="deed"><div class="hd" style="background:${G[c.g].c}"><small>Право собственности · ${fmt(c.p)}</small>${c.n}</div><table>
+      ${row('Аренда',c.r[0],s.o>=0&&s.h===0&&!set)}${row('С полным набором цвета',c.r[0]*2,s.h===0&&set)}
+      ${row('С 1 домом',c.r[1],s.h===1)}${row('С 2 домами',c.r[2],s.h===2)}${row('С 3 домами',c.r[3],s.h===3)}${row('С 4 домами',c.r[4],s.h===4)}${row('Отель',c.r[5],s.h===5)}
+      ${row('Стоимость дома',G[c.g].h)}${row('Залог',c.p/2)}</table></div>${own}`;
   }
-  cellEls[p.at].classList.remove('flash'); void cellEls[p.at].offsetWidth; cellEls[p.at].classList.add('flash');
-  await sleep(350);
+  if (c.t === 'rail') return `<div class="deed"><div class="hd" style="background:#2b3a4b"><small>Вокзал · ${fmt(c.p)}</small>${c.n}</div><table>
+    <tr><td>1 вокзал</td><td>$25</td></tr><tr><td>2 вокзала</td><td>$50</td></tr><tr><td>3 вокзала</td><td>$100</td></tr><tr><td>4 вокзала</td><td>$200</td></tr><tr><td>Залог</td><td>$100</td></tr></table></div>${own}`;
+  return `<div class="deed"><div class="hd" style="background:#6b5b2b"><small>Предприятие · ${fmt(c.p)}</small>${c.n}</div><table>
+    <tr><td>Одно предприятие</td><td>4 × кубики</td></tr><tr><td>Оба предприятия</td><td>10 × кубики</td></tr><tr><td>Залог</td><td>$75</td></tr></table></div>${own}`;
 }
-function sheet(html){ $('sheetBody').innerHTML=html; $('dim').classList.add('on'); $('sheet').classList.add('on'); }
-function closeSheet(){ $('dim').classList.remove('on'); $('sheet').classList.remove('on'); }
-function deed(i,extra=''){
-  const d=cells[i], col=C[d.c];
-  return `<div class="deed"><div class="hd" style="background:${col}"><small>Право собственности</small>${d.n}</div>
-  <table><tr><td>Аренда</td><td>$${d.r}</td></tr><tr><td>С полным набором цвета</td><td>$${d.r*2}</td></tr>
-  <tr><td>С 1 домом</td><td>$${d.r*5}</td></tr><tr><td>С 2 домами</td><td>$${d.r*15}</td></tr><tr><td>Отель</td><td>$${d.r*75}</td></tr>
-  <tr><td>Стоимость дома</td><td>$50</td></tr></table></div>${extra}`;
-}
-const owners={};
-function own(i,k){ owners[i]=k; const o=cellEls[i].querySelector('.owner'); o.style.background=players[k].col; o.classList.add('on'); }
-
-async function humanRoll(a,b){
-  await tap($('rollBtn')); fingerOff(); await roll(a,b);
-}
-async function botRoll(k,a,b){
-  $('rollBtn').disabled=true; $('rollBtn').textContent=`Ходит ${players[k].n}…`;
-  await sleep(700); await roll(a,b);
-}
-async function buyFlow(k,i,human){
-  const d=cells[i];
-  if(human){
-    sheet(deed(i,`<div class="acts"><button class="btn sec" id="skip">Аукцион</button><button class="btn" id="buy">Купить за $${d.p}</button></div>`));
-    await sleep(1500); await tap($('buy')); fingerOff(); closeSheet(); await sleep(300);
-  } else await sleep(500);
-  setMoney(players[k],-d.p); own(i,k);
-  log(`<b>${players[k].n}</b> покупает <b>${d.n}</b> за $${d.p}`); feed(`<span style="color:${players[k].col}">●</span> ${players[k].n} купил(а) ${d.n} — $${d.p}`);
-  await sleep(1100);
-}
-async function payRent(k,i,amt){
-  const o=owners[i], d=cells[i];
-  log(`<b>${players[k].n}</b> на ${d.n} (владелец: ${players[o].n}). Аренда <b>$${amt}</b>`);
-  await sleep(700); setMoney(players[k],-amt); await sleep(250); setMoney(players[o],amt);
-  feed(`<span style="color:${players[k].col}">●</span> ${players[k].n} → ${players[o].n}: аренда $${amt}`);
-  await sleep(1300);
+const INFO = {
+  go:'Каждый раз, проходя СТАРТ, игрок получает $200.', jail:'Если вы просто проходите мимо — ничего не происходит. Из тюрьмы можно выйти: заплатить $50, выбросить дубль или использовать карточку.',
+  park:'Бесплатная парковка — просто отдых.', gojail:'Попавший сюда отправляется прямо в тюрьму, не проходя СТАРТ.',
+  chance:'Возьмите карточку «Шанс».', chest:'Возьмите карточку «Казна».', tax:'Заплатите налог банку.'
+};
+function showCellInfo(i){
+  if (sheetOpen()) return;
+  const c = CELLS[i];
+  if (BUYABLE(i)) openSheet(deedHtml(i) + `<div class="acts"><button class="btn sec" data-v="close">Закрыть</button></div>`, {dismiss:true});
+  else openSheet(`<h3>${c.n}</h3><p>${INFO[c.t]}${c.t==='tax'?' Сумма: '+fmt(c.p)+'.':''}</p><div class="acts"><button class="btn sec" data-v="close">Закрыть</button></div>`, {dismiss:true});
 }
 
-async function run(){
-  await sleep(2600); $('splash').classList.add('off'); await sleep(900);
+/* ================== Кнопки управления ================== */
+let mainResolve = null;
+function waitMain(label){
+  const b = $('mainBtn'); b.textContent = label; b.disabled = false; setManage(true);
+  return new Promise(r => mainResolve = r).then(() => { b.disabled = true; setManage(false); });
+}
+$('mainBtn').onclick = () => { if (mainResolve && !sheetOpen()) { const r = mainResolve; mainResolve = null; haptic('medium'); r(); } };
+function setManage(on){ $('assetsBtn').disabled = !on; $('tradeBtn').disabled = !on; }
+$('assetsBtn').onclick = () => { if (!sheetOpen()) openAssets(players[cur]); };
+$('tradeBtn').onclick = () => { if (!sheetOpen()) openTrade(players[cur]); };
+$('menuBtn').onclick = async () => {
+  if (sheetOpen()) return;
+  const v = await openSheet(`<h3>Начать новую игру?</h3><p>Текущая партия будет потеряна.</p><div class="acts"><button class="btn sec" data-v="no">Отмена</button><button class="btn red" data-v="yes">Новая игра</button></div>`, {dismiss:true});
+  if (v === 'yes') showSetup();
+};
 
-  // --- Ход 1: Вы
-  setActive(0); log('Ваш ход — бросайте кубики'); await sleep(900);
-  await humanRoll(3,3); log('Выпало <b>3 + 3</b> — дубль!'); await move(players[0],6);
-  log('Вы на <b>Садовой</b>. Участок свободен'); await sleep(600);
-  await buyFlow(0,6,true);
-  $('dbl').classList.remove('on'); log('Дубль — бросайте ещё раз'); await sleep(600);
-  await humanRoll(2,1); log('Выпало <b>2 + 1</b>'); await move(players[0],3);
-  await buyFlow(0,9,true);
-
-  // --- Ход 2: Алекс
-  setActive(1); await botRoll(1,4,4); log('Алекс: <b>4 + 4</b> — дубль'); await move(players[1],8);
-  await buyFlow(1,8,false);
-  $('dbl').classList.remove('on'); await botRoll(1,3,5); log('Алекс: <b>3 + 5</b>'); await move(players[1],8);
-  await buyFlow(1,16,false);
-
-  // --- Ход 3: Маша
-  setActive(2); await botRoll(2,2,5); log('Маша: <b>2 + 5</b>'); await move(players[2],7);
-  sheet(`<div class="chance"><div class="q">?</div><div class="t">ШАНС</div><div style="font-size:13px;margin-top:8px">Банк выплачивает вам дивиденды</div><div style="font-size:26px;font-weight:bold;margin-top:6px">+$50</div></div><p style="text-align:center">Карточку вытянула Маша</p>`);
-  await sleep(2200); closeSheet(); setMoney(players[2],50); log('Маша получает <b>$50</b> по карточке «Шанс»'); feed('<span style="color:#4fbf67">●</span> Маша: «Шанс» — дивиденды +$50'); await sleep(1300);
-
-  // --- Ход 4: Вы — аренда
-  setActive(0); $('rollBtn').disabled=false; $('rollBtn').textContent='Бросить кубики'; log('Ваш ход'); await sleep(800);
-  await humanRoll(4,3); log('Выпало <b>4 + 3</b>'); await move(players[0],7);
-  await payRent(0,16,14);
-
-  // --- Обмен
-  log('Нужна <b>Липовая</b>, чтобы собрать голубой набор'); await sleep(1200);
-  await tap($('tradeBtn')); fingerOff();
-  sheet(`<h3>Предложить обмен · Алекс</h3><p>Соберите полный набор цвета, чтобы строить дома</p>
-   <div class="trade"><div class="side"><div class="w">ВЫ ОТДАЁТЕ</div><div class="chip">$150</div></div><div class="arrow">⇄</div>
-   <div class="side"><div class="w">ВЫ ПОЛУЧАЕТЕ</div><div class="chip"><i style="background:${C.lblue}"></i>Липовая</div></div></div>
-   <div class="acts"><button class="btn sec">Отмена</button><button class="btn" id="send">Отправить</button></div>`);
-  await sleep(1800); await tap($('send')); fingerOff();
-  $('sheetBody').innerHTML=`<h3>Ожидание ответа…</h3><p>Алекс рассматривает предложение</p><div class="trade"><div class="side"><div class="w">ВЫ ОТДАЁТЕ</div><div class="chip">$150</div></div><div class="arrow">⇄</div><div class="side"><div class="w">ВЫ ПОЛУЧАЕТЕ</div><div class="chip"><i style="background:${C.lblue}"></i>Липовая</div></div></div>`;
-  await sleep(1500);
-  $('sheetBody').innerHTML=`<h3 style="color:#4fbf67">✓ Алекс принял обмен</h3><p>Набор «Голубой» собран — аренда удвоена, можно строить дома</p><div class="trade"><div class="side"><div class="w">ВЫ ОТДАЛИ</div><div class="chip">$150</div></div><div class="arrow">⇄</div><div class="side"><div class="w">ВЫ ПОЛУЧИЛИ</div><div class="chip"><i style="background:${C.lblue}"></i>Липовая</div></div></div>`;
-  setMoney(players[0],-150); await sleep(250); setMoney(players[1],150); own(8,0);
-  feed('<span style="color:#e5534b">●</span> Обмен: Вы ⇄ Алекс — Липовая за $150');
-  await sleep(1900); closeSheet(); await sleep(500);
-
-  // --- Строительство
-  await tap($('assetsBtn')); fingerOff();
-  const row=(i,h)=>`<div class="row"><i style="background:${C[cells[i].c]}"></i><div class="f">${cells[i].n}<small>аренда $${h?cells[i].r*5:cells[i].r*2}</small></div><div class="hs" id="hs${i}">${'<span></span>'.repeat(h)}</div><button class="mini" id="bh${i}">+ Дом $50</button></div>`;
-  sheet(`<h3>Мои активы <span class="badge">набор собран</span></h3><p>Баланс: $${players[0].m} · 3 участка</p><div class="assets">${row(6,0)}${row(8,0)}${row(9,0)}</div>`);
-  await sleep(1300);
-  for(const i of [9,6,8]){
-    await tap($('bh'+i)); setMoney(players[0],-50);
-    $('hs'+i).innerHTML='<span></span>'; $('hs'+i).previousElementSibling.querySelector('small').textContent='аренда $'+cells[i].r*5;
-    const h=document.createElement('div'); h.className='house'; cellEls[i].querySelector('.houses').appendChild(h);
-    await sleep(350);
+/* ================== Кубики и движение ================== */
+async function rollDice(){
+  const d1 = $('d1'), d2 = $('d2'); d1.classList.add('roll'); d2.classList.add('roll'); $('dbl').classList.remove('on');
+  for (let i = 0; i < 8; i++){ face(d1, 1+Math.floor(Math.random()*6)); face(d2, 1+Math.floor(Math.random()*6)); await wait(70); }
+  const a = 1+Math.floor(Math.random()*6), b = 1+Math.floor(Math.random()*6);
+  d1.classList.remove('roll'); d2.classList.remove('roll'); face(d1,a); face(d2,b); haptic('light');
+  $('dbl').classList.toggle('on', a===b);
+  await wait(350);
+  return [a,b];
+}
+async function stepTo(p, n, dir = 1){
+  for (let s = 0; s < n; s++){
+    p.at = (p.at + dir + 40) % 40;
+    if (dir > 0 && p.at === 0){ money(p, 200); feed(`${p.name} проходит СТАРТ: +$200`, p); }
+    p.tok.classList.add('hop'); placeToken(p); await wait(140); p.tok.classList.remove('hop'); await wait(30);
   }
-  fingerOff(); feed('<span style="color:#e5534b">●</span> Вы построили 3 дома на голубом наборе'); await sleep(1400); closeSheet();
-  log('Вы построили <b>3 дома</b>. Ход переходит Алексу'); await sleep(1300);
-
-  // --- Алекс, Маша
-  setActive(1); await botRoll(1,1,3); log('Алекс: <b>1 + 3</b>'); await move(players[1],4);
-  log('Алекс на <b>Парковке</b> — отдыхает'); await sleep(1100);
-  setActive(2); await botRoll(2,1,1); log('Маша: <b>1 + 1</b>'); $('dbl').classList.remove('on'); await move(players[2],2);
-  await payRent(2,9,40);
-  log('<b>Ваш ход</b> · баланс $'+players[0].m); setActive(0); $('rollBtn').disabled=false; $('rollBtn').textContent='Бросить кубики';
-  await sleep(1600);
-
-  // outro
-  const s=$('splash'); s.innerHTML=`<div class="tag">Референс · Telegram Mini App</div><div class="big">МАГНАТ</div>
-   <div class="sub" style="text-align:left;font-size:13px">✓ Комнаты на 2–6 игроков по ссылке<br>✓ Покупка участков, аренда, аукционы<br>✓ Карточки «Шанс» и «Казна»<br>✓ Обмены между игроками<br>✓ Дома и отели на полных наборах<br>✓ Таймер хода и лента событий</div>
-   <div class="sub" style="font-size:12px;color:#8a9aab">Пример интерфейса · не финальный дизайн</div><button class="btn" style="flex:none;padding:12px 28px" onclick="location.reload()">Смотреть ещё раз</button>`;
-  s.classList.remove('off');
-  window.__done=true;
+  flash(p.at); await wait(250);
 }
-run();
+const moveTo = (p, target) => stepTo(p, (target - p.at + 40) % 40);
+async function sendToJail(p){
+  p.at = 10; p.jail = true; p.jailTurns = 0; placeToken(p); flash(10); renderPlayers();
+  log(`<b>${p.name}</b> отправляется в тюрьму`); feed(`${p.name} отправляется в тюрьму`, p); haptic('heavy');
+  await wait(900);
+}
+
+/* ================== Карточки ================== */
+const CARDS = {
+  chance: [
+    ['Отправляйтесь на СТАРТ', async p => { await moveTo(p,0); }],
+    ['Отправляйтесь на улицу Алмазная', async (p,d) => { await moveTo(p,39); await land(p,d); }],
+    ['Отправляйтесь на Вокзал С.', async (p,d) => { await moveTo(p,5); await land(p,d); }],
+    ['Отправляйтесь на улицу Солнечная', async (p,d) => { await moveTo(p,21); await land(p,d); }],
+    ['Отправляйтесь на улицу Театральная', async (p,d) => { await moveTo(p,11); await land(p,d); }],
+    ['Вернитесь на 3 клетки назад', async (p,d) => { await stepTo(p,3,-1); await land(p,d); }],
+    ['Отправляйтесь в тюрьму', async p => { await sendToJail(p); }],
+    ['Банк выплачивает вам дивиденды: $50', async p => money(p,50)],
+    ['Срок вашего кредита истёк: получите $150', async p => money(p,150)],
+    ['Штраф за превышение скорости: $15', async p => pay(p,15,null)],
+    ['Капитальный ремонт: $25 за каждый дом, $100 за отель', async p => pay(p, owned(p.idx).reduce((a,i)=>a+(P[i].h===5?100:P[i].h*25),0), null)],
+    ['Вас избрали председателем: заплатите каждому игроку $50', async p => { for (const q of players) if (q!==p && !q.out) await pay(p,50,q); }],
+    ['Карточка «Освобождение из тюрьмы». Сохраните её', async p => { p.cards++; }],
+  ],
+  chest: [
+    ['Отправляйтесь на СТАРТ', async p => { await moveTo(p,0); }],
+    ['Ошибка банка в вашу пользу: $200', async p => money(p,200)],
+    ['Оплата услуг врача: $50', async p => pay(p,50,null)],
+    ['Вы получили наследство: $100', async p => money(p,100)],
+    ['Возврат подоходного налога: $20', async p => money(p,20)],
+    ['У вас день рождения: каждый игрок дарит вам $10', async p => { for (const q of players) if (q!==p && !q.out) await pay(q,10,p); }],
+    ['Отправляйтесь в тюрьму', async p => { await sendToJail(p); }],
+    ['Карточка «Освобождение из тюрьмы». Сохраните её', async p => { p.cards++; }],
+    ['Оплата больничного счёта: $100', async p => pay(p,100,null)],
+    ['Гонорар за консультацию: $25', async p => money(p,25)],
+    ['Второе место на конкурсе красоты: $10', async p => money(p,10)],
+    ['Страховой взнос: $50', async p => pay(p,50,null)],
+    ['Продажа акций: $50', async p => money(p,50)],
+  ]
+};
+function draw(type){
+  if (!decks[type] || !decks[type].length) decks[type] = CARDS[type].map((_,i)=>i).sort(()=>Math.random()-.5);
+  return CARDS[type][decks[type].pop()];
+}
+async function drawCard(p, type, dice){
+  const [text, fn] = draw(type);
+  const html = `<div class="card ${type}"><div class="q">${type==='chance'?'?':'♦'}</div><div class="t">${type==='chance'?'ШАНС':'КАЗНА'}</div><div class="x">${text}</div></div><p style="text-align:center">Карточку тянет <b style="color:${p.col}">${p.name}</b></p>`;
+  feed(`${p.name}: «${type==='chance'?'Шанс':'Казна'}» — ${text}`, p);
+  if (p.bot){ openSheet(html); await wait(1800); closeSheet(); }
+  else await openSheet(html + `<div class="acts"><button class="btn" data-v="ok">OK</button></div>`);
+  await wait(200);
+  await fn(p, dice);
+}
+
+/* ================== Деньги и банкротство ================== */
+async function pay(p, amt, to){
+  if (amt <= 0 || p.out) return true;
+  if (p.m < amt){ const ok = await raise(p, amt, to); if (!ok) return false; }
+  money(p, -amt); if (to) money(to, amt);
+  return true;
+}
+function autoLiquidate(p, need){
+  let guard = 0;
+  while (p.m < need && guard++ < 200){
+    const sell = owned(p.idx).filter(canSell).sort((a,b)=>houseCost(b)-houseCost(a))[0];
+    if (sell !== undefined){ sellHouse(sell); continue; }
+    const mort = owned(p.idx).filter(canMortgage).sort((a,b)=>{
+      const sa = CELLS[a].t==='street' && ownsSet(p.idx,CELLS[a].g), sb = CELLS[b].t==='street' && ownsSet(p.idx,CELLS[b].g);
+      return (sa - sb) || (CELLS[a].p - CELLS[b].p);
+    })[0];
+    if (mort !== undefined){ mortgage(mort); continue; }
+    break;
+  }
+}
+async function raise(p, amt, to){
+  if (p.bot){ autoLiquidate(p, amt); if (p.m >= amt) return true; await bankrupt(p, to); return false; }
+  while (p.m < amt){
+    const r = await openAssets(p, amt);
+    if (r === 'bankrupt'){ await bankrupt(p, to); return false; }
+  }
+  return true;
+}
+async function bankrupt(p, to){
+  owned(p.idx).forEach(i => { P[i].h = 0; if (to){ P[i].o = to.idx; } else { P[i].o = -1; P[i].m = false; } });
+  if (to && p.m > 0) money(to, p.m);
+  if (to) to.cards += p.cards;
+  p.m = 0; p.out = true; p.cards = 0; p.jail = false; p.tok.style.display = 'none';
+  renderBoard(); renderPlayers();
+  log(`<b>${p.name}</b> — банкрот!`); feed(`${p.name} объявляет банкротство${to?' — всё имущество переходит к '+to.name:''}`, p); haptic('heavy');
+  await wait(1400);
+}
+
+/* ================== Клетки ================== */
+async function land(p, dice){
+  if (p.out) return;
+  const i = p.at, c = CELLS[i];
+  if (BUYABLE(i)){
+    const s = P[i];
+    if (s.o < 0) await offerBuy(p, i);
+    else if (s.o === p.idx) log(`<b>${p.name}</b> на своём участке <b>${c.n}</b>`);
+    else if (s.m) { log(`<b>${c.n}</b> заложена — аренда не взимается`); await wait(700); }
+    else {
+      const o = players[s.o], amt = rentOf(i, dice);
+      log(`<b>${p.name}</b> на ${c.n} (${o.name}). Аренда <b>${fmt(amt)}</b>`); await wait(600);
+      if (await pay(p, amt, o)) feed(`${p.name} → ${o.name}: аренда ${fmt(amt)} (${c.n})`, p);
+      await wait(700);
+    }
+    return;
+  }
+  switch (c.t){
+    case 'tax': log(`<b>${p.name}</b> платит налог ${fmt(c.p)}`); await pay(p, c.p, null); feed(`${p.name} платит налог ${fmt(c.p)}`, p); await wait(700); break;
+    case 'chance': case 'chest': await drawCard(p, c.t, dice); break;
+    case 'gojail': await sendToJail(p); break;
+    case 'jail': log(`<b>${p.name}</b> просто проходит мимо тюрьмы`); break;
+    case 'park': log(`<b>${p.name}</b> отдыхает на парковке`); break;
+    case 'go': log(`<b>${p.name}</b> на СТАРТе`); break;
+  }
+}
+function botWantsBuy(p, i){
+  const c = CELLS[i];
+  if (p.m < c.p) return false;
+  const completes = c.t==='street' && GROUP(c.g).every(j => j===i || P[j].o===p.idx);
+  if (completes) return true;
+  const blocks = c.t==='street' && GROUP(c.g).some(j => P[j].o >= 0 && P[j].o !== p.idx);
+  return p.m - c.p >= (blocks ? 300 : 150);
+}
+async function offerBuy(p, i){
+  const c = CELLS[i];
+  let buy;
+  if (p.bot){ buy = botWantsBuy(p, i); await wait(600); }
+  else {
+    log(`<b>${c.n}</b> свободна. Купить за ${fmt(c.p)}?`);
+    const v = await openSheet(deedHtml(i) + `<div class="acts"><button class="btn sec" data-v="no">Отказаться</button><button class="btn green" data-v="buy" ${p.m<c.p?'disabled':''}>Купить ${fmt(c.p)}</button></div>${p.m<c.p?'<p style="margin-top:8px;text-align:center">Не хватает денег</p>':''}`);
+    buy = v === 'buy';
+  }
+  if (buy){
+    P[i].o = p.idx; money(p, -c.p); renderBoard(); haptic('medium');
+    log(`<b>${p.name}</b> покупает <b>${c.n}</b> за ${fmt(c.p)}`); feed(`${p.name} купил(а) ${c.n} — ${fmt(c.p)}`, p);
+  } else {
+    log(`<b>${p.name}</b> отказывается от <b>${c.n}</b>`); feed(`${p.name} не стал(а) покупать ${c.n}`, p);
+  }
+  await wait(700);
+}
+
+/* ================== Активы (дома / залог) ================== */
+function openAssets(p, need = 0){
+  const render = () => {
+    const mine = owned(p.idx);
+    let h = `<h3>Мои активы — ${p.name}</h3><p>Баланс: <b style="color:#fff">${fmt(p.m)}</b> · участков: ${mine.length}${p.cards?` · карточек выхода из тюрьмы: ${p.cards}`:''}</p>`;
+    if (need) h += `<div class="need">Нужно заплатить <b>${fmt(need)}</b>. ${p.m<need?`Не хватает <b>${fmt(need-p.m)}</b> — продайте дома или заложите участки.`:'Денег достаточно!'}</div>`;
+    if (!mine.length) h += `<p class="empty">У вас пока нет участков.</p>`;
+    const groups = {};
+    mine.forEach(i => { const k = CELLS[i].g || CELLS[i].t; (groups[k] = groups[k] || []).push(i); });
+    h += '<div class="assets">';
+    Object.keys(groups).forEach(k => {
+      h += '<div class="grp">';
+      groups[k].forEach(i => {
+        const c = CELLS[i], s = P[i], col = c.g ? G[c.g].c : c.t==='rail' ? '#8a9aab' : '#b9a35a';
+        const hs = s.h===5 ? '<span class="h"></span>' : '<span></span>'.repeat(s.h);
+        const info = s.m ? 'заложено' : 'аренда ' + (c.t==='util' ? (rentOf(i,1)===10?'10×':'4×')+' кубики' : fmt(rentOf(i,7)));
+        let btns = '';
+        if (c.t==='street' && !need && ownsSet(p.idx,c.g) && s.h<5) btns += `<button class="mini" data-a="build" data-i="${i}" ${canBuild(p.idx,i)?'':'disabled'}>+${s.h===4?'отель':'дом'} ${fmt(houseCost(i))}</button>`;
+        if (canSell(i)) btns += `<button class="mini org" data-a="sell" data-i="${i}">−дом +${fmt(houseCost(i)/2)}</button>`;
+        if (!s.m && s.h===0) btns += `<button class="mini gray" data-a="mort" data-i="${i}" ${canMortgage(i)?'':'disabled'}>Залог +${fmt(c.p/2)}</button>`;
+        if (s.m && !need) btns += `<button class="mini" data-a="unmort" data-i="${i}" ${p.m>=unmortCost(i)?'':'disabled'}>Выкуп ${fmt(unmortCost(i))}</button>`;
+        h += `<div class="row"><i style="background:${col}"></i><div class="f">${c.n}<small>${info}</small></div><div class="hs">${hs}</div>${btns}</div>`;
+      });
+      h += '</div>';
+    });
+    h += '</div>';
+    if (need) h += `<div class="acts" style="margin-top:8px"><button class="btn red" data-v="bankrupt">Банкротство</button><button class="btn green" data-v="close" ${p.m>=need?'':'disabled'}>Заплатить ${fmt(need)}</button></div>`;
+    else h += `<p style="margin-top:6px">Дома строятся на полном наборе одного цвета, равномерно. 5-я постройка — отель.</p><div class="acts"><button class="btn sec" data-v="close">Закрыть</button></div>`;
+    return h;
+  };
+  const pr = openSheet(render(), {dismiss: !need, handler: (a, i) => {
+    i = +i;
+    if (a==='build' && canBuild(p.idx,i)) build(i);
+    if (a==='sell' && canSell(i)) sellHouse(i);
+    if (a==='mort' && canMortgage(i)) mortgage(i);
+    if (a==='unmort' && P[i].m && p.m>=unmortCost(i)) unmortgage(i);
+    haptic('light'); setSheet(render());
+  }});
+  return pr;
+}
+
+/* ================== Обмен ================== */
+const tradeable = (i) => P[i].o >= 0 && groupClear(i);
+function openTrade(p){
+  const others = players.filter(q => q!==p && !q.out);
+  if (!others.length) return;
+  const t = {to: others[0], give: new Set(), get: new Set(), gm: 0, wm: 0};
+  const chip = (i, set) => { const c = CELLS[i], col = c.g ? G[c.g].c : '#8a9aab';
+    return `<button class="chip ${set.has(i)?'on':''}" data-a="${set===t.give?'give':'get'}" data-i="${i}"><i style="background:${col}"></i>${c.n}${P[i].m?' (залог)':''}</button>`; };
+  const render = () => {
+    const mine = owned(p.idx).filter(tradeable), theirs = owned(t.to.idx).filter(tradeable);
+    return `<h3>Обмен</h3><p>Выберите игрока, участки и деньги. Участки с домами в группе обменять нельзя.</p>
+      <div class="tr-p">${others.map(q=>`<button class="${q===t.to?'on':''}" data-a="to" data-i="${q.idx}"><span class="av" style="background:${q.col};width:18px;height:18px;font-size:9px">${q.name[0]}</span>${q.name}</button>`).join('')}</div>
+      <div class="tr-cols">
+        <div class="tr-col"><div class="w">Вы отдаёте</div>${mine.map(i=>chip(i,t.give)).join('') || '<div class="empty">нет участков</div>'}
+          <div class="money"><button data-a="gm-">−</button><span>${fmt(t.gm)}</span><button data-a="gm+">+</button></div></div>
+        <div class="tr-col"><div class="w">Вы получаете</div>${theirs.map(i=>chip(i,t.get)).join('') || '<div class="empty">нет участков</div>'}
+          <div class="money"><button data-a="wm-">−</button><span>${fmt(t.wm)}</span><button data-a="wm+">+</button></div></div>
+      </div>
+      <div class="acts"><button class="btn sec" data-v="close">Отмена</button><button class="btn" data-v="send" ${(t.give.size||t.get.size||t.gm||t.wm)?'':'disabled'}>Предложить</button></div>`;
+  };
+  openSheet(render(), {dismiss:true, handler: (a, i) => {
+    if (a==='to'){ t.to = players[+i]; t.get.clear(); t.wm = 0; }
+    if (a==='give'){ i=+i; t.give.has(i) ? t.give.delete(i) : t.give.add(i); }
+    if (a==='get'){ i=+i; t.get.has(i) ? t.get.delete(i) : t.get.add(i); }
+    if (a==='gm+') t.gm = Math.min(p.m, t.gm + 50); if (a==='gm-') t.gm = Math.max(0, t.gm - 50);
+    if (a==='wm+') t.wm = Math.min(t.to.m, t.wm + 50); if (a==='wm-') t.wm = Math.max(0, t.wm - 50);
+    setSheet(render());
+  }}).then(async v => { if (v === 'send') await resolveTrade(p, t); });
+}
+function botAccepts(bot, human, t){
+  const val = i => CELLS[i].p * (P[i].m ? 0.5 : 1);
+  let gain = [...t.give].reduce((a,i)=>a+val(i),0) + t.gm - [...t.get].reduce((a,i)=>a+val(i),0) - t.wm;
+  const after = i => t.give.has(i) ? bot.idx : t.get.has(i) ? human.idx : P[i].o;
+  Object.keys(G).forEach(g => {
+    if (!ownsSet(human.idx,g) && ownsSet(human.idx,g,after)) gain -= 250 + GROUP(g).reduce((a,i)=>a+CELLS[i].p,0)*0.6;
+    if (!ownsSet(bot.idx,g) && ownsSet(bot.idx,g,after)) gain += 150;
+  });
+  if (t.wm > bot.m) return false;
+  return gain >= 20;
+}
+async function resolveTrade(p, t){
+  const q = t.to;
+  const list = (s, m) => [...s].map(i=>CELLS[i].n).concat(m?[fmt(m)]:[]).join(', ') || 'ничего';
+  let ok;
+  if (q.bot){
+    openSheet(`<h3>Ожидание ответа…</h3><p>${q.name} рассматривает предложение</p>`); await sleep(1100);
+    ok = botAccepts(q, p, t);
+    await openSheet(`<h3 style="color:${ok?'#4fbf67':'#e5534b'}">${ok?'✓ '+q.name+' принимает обмен':'✕ '+q.name+' отказывается'}</h3><p>${ok?'Сделка заключена.':'Попробуйте предложить больше.'}</p><div class="acts"><button class="btn" data-v="ok">OK</button></div>`);
+  } else {
+    const v = await openSheet(`<h3>${q.name}, вам предлагают обмен</h3><p>Передайте телефон игроку <b style="color:${q.col}">${q.name}</b></p>
+      <div class="tr-cols"><div class="tr-col"><div class="w">${p.name} отдаёт</div>${list(t.give,t.gm)}</div><div class="tr-col"><div class="w">${p.name} просит</div>${list(t.get,t.wm)}</div></div>
+      <div class="acts"><button class="btn red" data-v="no">Отклонить</button><button class="btn green" data-v="yes">Принять</button></div>`);
+    ok = v === 'yes';
+  }
+  if (!ok){ feed(`${q.name} отклонил(а) обмен с ${p.name}`, p); return; }
+  if (t.gm > p.m || t.wm > q.m) return;
+  t.give.forEach(i => P[i].o = q.idx); t.get.forEach(i => P[i].o = p.idx);
+  if (t.gm){ money(p,-t.gm); money(q,t.gm); } if (t.wm){ money(q,-t.wm); money(p,t.wm); }
+  renderBoard(); haptic('medium');
+  feed(`Обмен ${p.name} ⇄ ${q.name}: ${list(t.give,t.gm)} ⇄ ${list(t.get,t.wm)}`, p);
+}
+
+/* ================== Боты ================== */
+async function botManage(p){
+  for (const i of owned(p.idx)) if (P[i].m && p.m - unmortCost(i) > 500){ unmortgage(i); await wait(300); }
+  let built = true, guard = 0;
+  while (built && guard++ < 40){
+    built = false;
+    const cands = owned(p.idx).filter(i => canBuild(p.idx,i) && p.m - houseCost(i) >= 200).sort((a,b)=>P[a].h-P[b].h || CELLS[b].p-CELLS[a].p);
+    if (cands.length){ build(cands[0]); built = true; await wait(350); }
+  }
+}
+
+/* ================== Ход ================== */
+async function jailPhase(p){
+  log(`<b>${p.name}</b> в тюрьме (попытка ${p.jailTurns+1} из 3)`);
+  let choice;
+  if (p.bot){ choice = p.cards ? 'card' : (p.m >= 400 ? 'pay' : 'roll'); await wait(700); }
+  else {
+    choice = await openSheet(`<h3>Вы в тюрьме</h3><p>Попытка ${p.jailTurns+1} из 3. Выбросьте дубль, заплатите $50 или используйте карточку.</p>
+      <div class="acts" style="flex-direction:column">
+        <button class="btn" data-v="roll">Бросить на дубль</button>
+        <button class="btn sec" data-v="pay" ${p.m>=50?'':'disabled'}>Заплатить $50</button>
+        ${p.cards?'<button class="btn sec" data-v="card">Использовать карточку</button>':''}
+      </div>`);
+  }
+  if (choice === 'card'){ p.cards--; p.jail = false; feed(`${p.name} выходит из тюрьмы по карточке`, p); renderPlayers(); return 'free'; }
+  if (choice === 'pay'){ await pay(p,50,null); if (p.out) return 'stay'; p.jail = false; feed(`${p.name} платит $50 и выходит из тюрьмы`, p); renderPlayers(); return 'free'; }
+  const [a,b] = await rollDice();
+  if (a === b){
+    p.jail = false; renderPlayers(); log(`<b>${p.name}</b>: дубль! Выход из тюрьмы`); feed(`${p.name} выбрасывает дубль и выходит из тюрьмы`, p);
+    await stepTo(p, a+b); await land(p, a+b); return 'rolled';
+  }
+  p.jailTurns++;
+  if (p.jailTurns >= 3){
+    log(`<b>${p.name}</b>: третья попытка неудачна — штраф $50`); await wait(600);
+    await pay(p,50,null); if (p.out) return 'rolled';
+    p.jail = false; renderPlayers(); await stepTo(p, a+b); await land(p, a+b); return 'rolled';
+  }
+  log(`<b>${p.name}</b>: ${a} + ${b} — не дубль, остаётся в тюрьме`); await wait(900);
+  return 'stay';
+}
+async function playTurn(p){
+  renderPlayers();
+  let rolls = 0;
+  if (p.jail){
+    const r = await jailPhase(p);
+    if (r !== 'free'){ if (!p.out) await endPhase(p); return; }
+  }
+  while (!p.out){
+    if (p.bot){ $('mainBtn').textContent = `Ходит ${p.name}…`; $('mainBtn').disabled = true; await wait(600); }
+    else { log(rolls ? `Дубль! <b>${p.name}</b>, бросайте ещё раз` : `Ход: <b>${p.name}</b> — бросайте кубики`); await waitMain('Бросить кубики'); }
+    const [a,b] = await rollDice(); rolls++;
+    const dbl = a === b;
+    if (dbl && rolls === 3){ log(`Третий дубль подряд!`); await wait(600); await sendToJail(p); break; }
+    log(`<b>${p.name}</b>: ${a} + ${b} = ${a+b}${dbl?' — дубль!':''}`);
+    await stepTo(p, a+b);
+    await land(p, a+b);
+    if (p.out || p.jail || !dbl) break;
+  }
+  if (!p.out) await endPhase(p);
+}
+async function endPhase(p){
+  if (p.bot){ await botManage(p); await wait(500); }
+  else await waitMain('Завершить ход');
+}
+async function gameLoop(){
+  myGame = gameId;
+  try {
+    while (true){
+      if (players.filter(p=>!p.out).length <= 1) break;
+      const p = players[cur];
+      if (!p.out) await playTurn(p);
+      if (players.filter(p=>!p.out).length <= 1) break;
+      do { cur = (cur + 1) % players.length; } while (players[cur].out);
+      renderPlayers();
+    }
+    const w = players.find(p=>!p.out);
+    showVictory(w);
+  } catch (e) { if (!(e instanceof GameOver)) { console.error(e); } }
+}
+function showVictory(w){
+  haptic('heavy');
+  const s = $('splash'); s.classList.remove('off');
+  s.innerHTML = `<div class="sub">Победитель</div><div class="big" style="color:${w.col}">${w.name}</div>
+    <div class="sub">Состояние: ${fmt(netWorth(w))}</div><button class="btn" style="flex:none;padding:13px 34px" id="again">Новая игра</button>`;
+  $('again').onclick = showSetup;
+}
+
+/* ================== Старт ================== */
+let setupRows = [];
+function showSetup(){
+  gameId++; if (sheetResolve) closeSheet('reset'); mainResolve = null;
+  if (!setupRows.length) setupRows = [
+    {name: tgName || 'Вы', bot:false}, {name:'Алекс', bot:true}, {name:'Маша', bot:true}
+  ];
+  const s = $('splash'); s.classList.remove('off');
+  const render = () => {
+    s.innerHTML = `<div class="big">МАГНАТ</div><div class="sub">Настольная игра про недвижимость</div>
+      <div class="setup">${setupRows.map((r,k)=>`<div class="srow"><span class="av" style="background:${COLORS[k]}">${(r.name||'?')[0].toUpperCase()}</span>
+        <input data-k="${k}" value="${r.name.replace(/"/g,'')}" maxlength="12" placeholder="Имя">
+        <button class="tp ${r.bot?'':'h'}" data-t="${k}">${r.bot?'Бот':'Человек'}</button>
+        ${setupRows.length>2?`<button class="rm" data-r="${k}">✕</button>`:''}</div>`).join('')}
+        ${setupRows.length<4?'<button class="add" id="addP">+ Добавить игрока</button>':''}
+        <button class="btn" style="flex:none" id="startG">Начать игру</button>
+      </div>
+      <div class="rules">Бросайте кубики, покупайте участки и собирайте наборы одного цвета — тогда аренда удваивается и можно строить дома и отели. Меняйтесь с соперниками. Побеждает последний, кто не обанкротился.<br>«Человек» — живой игрок: можно играть вдвоём-вчетвером на одном телефоне, передавая его по очереди.</div>`;
+    s.querySelectorAll('input').forEach(inp => inp.oninput = () => { setupRows[+inp.dataset.k].name = inp.value; });
+    s.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const r = setupRows[+b.dataset.t]; r.bot = !r.bot; render(); });
+    s.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { setupRows.splice(+b.dataset.r,1); render(); });
+    const add = $('addP'); if (add) add.onclick = () => { setupRows.push({name:['Алекс','Маша','Олег','Ника'].find(n=>!setupRows.some(r=>r.name===n))||'Игрок', bot:true}); render(); };
+    $('startG').onclick = () => startGame();
+  };
+  render();
+}
+function startGame(){
+  gameId++;
+  board.querySelectorAll('.token').forEach(t => t.remove());
+  players = setupRows.map((r,k) => ({idx:k, name:(r.name||'').replace(/[<>&"]/g,'').trim()||'Игрок '+(k+1), bot:r.bot, col:COLORS[k], m:1500, at:0, jail:false, jailTurns:0, cards:0, out:false, off:OFFS[k]}));
+  P = {}; CELLS.forEach((c,i) => { if (BUYABLE(i)) P[i] = {o:-1, h:0, m:false}; });
+  decks = {}; cur = 0;
+  players.forEach(p => { const t = document.createElement('div'); t.className = 'token'; t.style.background = p.col; board.appendChild(t); p.tok = t; placeToken(p); });
+  $('feed').innerHTML = '<div class="h">События</div>';
+  $('splash').classList.add('off');
+  renderBoard(); renderPlayers(); fit(); players.forEach(placeToken);
+  feed('Игра началась! У каждого $1500');
+  gameLoop();
+}
+showSetup();
 </script>
 </body>
 </html>
